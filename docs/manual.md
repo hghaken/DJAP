@@ -372,7 +372,9 @@ that still shows every meter row and a readable spectrum.
   shows it whole). With linked presets deck B shows "linked to deck A".
 - **Analysis** opens the analysis window (8.1).
 - **Bypass Off / Bypass On.** Green "Bypass Off": the deck is processed. Red "Bypass On": the deck's input goes out
-  unchanged, delayed by the look-ahead. A click switches it; saved per deck.
+  unchanged, delayed by the look-ahead. The processing runs on unheard, so that switching back is seamless - the
+  leveller and the compressors are already where the music needs them; the analysis window draws it grey (8.1). A
+  click switches it; saved per deck.
 - **Sound** and its **Edit...** button: the deck's sound - a loudness preset (the loudness and dynamics, chapter 6)
   with an EQ (the tone, chapter 7) under one name - and the Sound window (4.6). Beside the button the sound's two
   parts, for example "Medium, Auto".
@@ -1119,6 +1121,12 @@ one above the other, so the histories and the scope get the width):
    dynamics.
 
 The history is cleared at every start of the audio.
+
+**While a deck is bypassed** its output is its input, unchanged, but the processing runs on unheard, so that switching
+Bypass off again is seamless. The window shows that processing grey: the steps of the signal chain (their lamps stay
+dark), the compressor's curve ("bypassed") and, in the gain history, the moments the deck was bypassed. What is
+measured stays in colour: *Input* and *Output*, the loudness history, the scope and the stereo panel - what comes in
+and what goes out, which is the same while bypassed.
 
 **The scope**
 

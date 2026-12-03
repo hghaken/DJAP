@@ -29,20 +29,24 @@ const COLORREF kBack = RGB(28, 30, 33), kPanel = RGB(20, 22, 25), kEdge = RGB(55
                kText = RGB(214, 218, 224), kDim = RGB(120, 126, 134), kBlue = RGB(80, 160, 235),
                kOrange = RGB(240, 130, 50), kTeal = RGB(80, 215, 195), kPurple = RGB(175, 145, 245),
                kTarget = RGB(250, 220, 90), kWell = RGB(44, 47, 52), kRed = RGB(235, 70, 70),
-               kPink = RGB(235, 120, 175); // the noise reduction's line
+               kPink = RGB(235, 120, 175), // the noise reduction's line
+               // what the stages do while the deck is bypassed - they run on unheard, so that switching back is
+               // seamless (client, 2026-12-03: "with Bypass On I still see changes in the graphs" - shown grey)
+               kUnheard = RGB(96, 100, 107);
 
 const wchar_t* const kTips[8] = {
     L"The compressor's curve for this deck's loudness preset: output against input level, both in LU to the target (dashed: "
     L"1:1, no compression). Above the threshold the line bends by the ratio, with a soft knee; make-up lifts it "
     L"back. The white dot is where the compressor works now, the amber dots where it worked in the last 3 s (the "
-    L"fainter, the older): the further up the bend, the more it compresses.",
+    L"fainter, the older): the further up the bend, the more it compresses. Grey while the deck is bypassed: the "
+    L"processing runs on unheard, so that switching back is seamless.",
     L"Loudness of the last 60 s, momentary (400 ms), in LU to the loudness preset's target: orange = original (the deck's "
     L"input), turquoise = processed (the output), -30 .. +18 LU. The processed line should stay close to the target line; the "
     L"original shows how much the songs' levels differ.",
     L"Gains of the last 60 s: leveller (blue; up = lifted), compressor (turquoise; its reduction, 0 or down), "
     L"MB Compressor (purple; the average of its bands) and noise (pink; how far the noise reduction turned its most reduced "
     L"band down - it dips in pauses and quiet passages, a deeper cut than 18 dB lies on the bottom edge). Scale "
-    L"-18 .. +18 dB.",
+    L"-18 .. +18 dB. Grey: the moments the deck was bypassed - these gains ran on unheard.",
     L"Goniometer of the output (the last 43 ms): mono is a vertical line, left alone lies on the L diagonal, right "
     L"alone on the R diagonal; the wider the cloud, the wider the stereo image. A flat, horizontal cloud means left "
     L"and right are opposite (a phase problem).",
@@ -418,6 +422,7 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
     const PresetValues v = source_.values(d);
     const double target = v[pTarget];
     const bool live = source_.audioActive() && met.live;
+    const bool bypassed = !source_.processing(d); // the stages' graphs grey: nothing of them is heard
     TEXTMETRICW tm;
     SelectObject(dc, small_);
     GetTextMetricsW(dc, &tm);
@@ -494,13 +499,14 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
         auto out = [&](double in) {
             return on ? compressorCurveDb(target + in, thr, ratio, knee) + makeup - target : in;
         };
-        Trace tr{dc, kTeal, std::max(1, px(2)), {}};
+        Trace tr{dc, bypassed ? kUnheard : kTeal, std::max(1, px(2)), {}};
         for (int i = 0; i <= 72; ++i) {
             const double in = lo + (hi - lo) * i / 72.0;
             tr.add(X(in), Y(out(in)), true);
         }
         tr.flush();
         if (!on) text(dc, p.right - px(6), p.top + px(4), L"off", kDim, TA_RIGHT);
+        else if (bypassed) text(dc, p.right - px(6), p.top + px(4), L"bypassed", kDim, TA_RIGHT);
         if (on) {
             // the working point now (white) and of the last 3 s (amber, fading with age): where on its curve the
             // compressor works, and how far it moves
@@ -525,9 +531,9 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
                 const double level = trail_[d][(trailPos_ + k) % kTrail];
                 if (level <= -100.0) continue;
                 const double fresh = static_cast<double>(k) / (kTrail - 1); // 0 oldest .. 1 newest
-                dot(level, std::max(1, px(3)), blend(amber, kPanel, 0.25 + 0.75 * fresh));
+                dot(level, std::max(1, px(3)), blend(bypassed ? kUnheard : amber, kPanel, 0.25 + 0.75 * fresh));
             }
-            if (live && met.compressorIn > -100.0) dot(met.compressorIn, px(4.5), RGB(250, 250, 250));
+            if (live && met.compressorIn > -100.0) dot(met.compressorIn, px(4.5), bypassed ? kDim : RGB(250, 250, 250));
         }
     }
 
@@ -558,7 +564,7 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
             const COLORREF cols[2][4] = {{kOrange, kTeal, 0, 0}, {kBlue, kTeal, kPurple, kPink}};
             int xl = p.left + px(6);
             for (int k = 0; k < 4 && names[which][k]; ++k) {
-                text(dc, xl, p.bottom - th - px(4), names[which][k], cols[which][k]);
+                text(dc, xl, p.bottom - th - px(4), names[which][k], which == 1 && bypassed ? kUnheard : cols[which][k]);
                 SIZE sz{};
                 GetTextExtentPoint32W(dc, names[which][k], static_cast<int>(wcslen(names[which][k])), &sz);
                 xl += sz.cx + px(12);
@@ -568,22 +574,27 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
         const COLORREF colors[2][4] = {{kOrange, kTeal, 0, 0}, {kBlue, kTeal, kPurple, kPink}};
         for (int k = 0; k < lines; ++k) {
             // one pixel: 600 points of 100 ms in a few hundred pixels - a thicker line ran together into a band
-            // (client, 2026-10-27: "thinner, no thick mush")
-            Trace tr{dc, colors[which][k], 1, {}};
-            for (int i = 0; i < DeckAnalysis::kHistory; ++i) {
-                const DeckAnalysis::Point& pt = an.at(i);
-                double val;
-                bool ok = pt.live;
-                if (which == 0) {
-                    const double lufs = k == 0 ? pt.inM : pt.outM;
-                    val = lufs - target;
-                    ok = ok && lufs > -70.0 && val >= lo; // under the scale: a gap, not a line on the edge
-                } else {
-                    val = k == 0 ? pt.leveller : k == 1 ? pt.compressor : k == 2 ? pt.density : pt.noise;
+            // (client, 2026-10-27: "thinner, no thick mush"). The gains of the moments the deck was bypassed are
+            // drawn grey (they were not heard); the loudness lines are what came in and what went out, always
+            for (const bool unheard : {false, true}) {
+                if (unheard && which == 0) continue;
+                Trace tr{dc, unheard ? kUnheard : colors[which][k], 1, {}};
+                for (int i = 0; i < DeckAnalysis::kHistory; ++i) {
+                    const DeckAnalysis::Point& pt = an.at(i);
+                    double val;
+                    bool ok = pt.live;
+                    if (which == 0) {
+                        const double lufs = k == 0 ? pt.inM : pt.outM;
+                        val = lufs - target;
+                        ok = ok && lufs > -70.0 && val >= lo; // under the scale: a gap, not a line on the edge
+                    } else {
+                        val = k == 0 ? pt.leveller : k == 1 ? pt.compressor : k == 2 ? pt.density : pt.noise;
+                        ok = ok && pt.bypassed == unheard;
+                    }
+                    tr.add(X(i), Y(val), ok);
                 }
-                tr.add(X(i), Y(val), ok);
+                tr.flush();
             }
-            tr.flush();
         }
     }
 
@@ -791,6 +802,7 @@ void AnalysisWindow::paintScope(HDC dc, int d, const RECT& p, bool live, int th)
 void AnalysisWindow::paintChain(HDC dc, int d, const RECT& p, bool live) {
     const DeckMeters& met = source_.meters(d);
     const PresetValues v = source_.values(d);
+    const bool bypassed = !source_.processing(d);
     fill(dc, p, kPanel);
     frame(dc, p, kEdge);
     TEXTMETRICW tm;
@@ -870,7 +882,10 @@ void AnalysisWindow::paintChain(HDC dc, int d, const RECT& p, bool live) {
                                                                                              : met.limiterDb;
             val = -red;
         }
-        const bool acting = known && on && row.kind != RowKind::level && std::fabs(val) >= 0.1;
+        // bypassed: a step's lamp stays dark and its bar grey - it runs on unheard (the input and output rows are
+        // what comes in and what goes out, and keep their colours)
+        const bool unheard = bypassed && row.kind != RowKind::level;
+        const bool acting = known && on && !unheard && row.kind != RowKind::level && std::fabs(val) >= 0.1;
         // lamp: lit while the step changes the sound by 0.1 dB or more
         {
             const int rr = px(4);
@@ -886,7 +901,7 @@ void AnalysisWindow::paintChain(HDC dc, int d, const RECT& p, bool live) {
         SelectObject(dc, row.kind == RowKind::level ? font_ : small_);
         TEXTMETRICW ntm;
         GetTextMetricsW(dc, &ntm);
-        text(dc, nameX, cy - ntm.tmHeight / 2, row.name, on ? kText : kDim);
+        text(dc, nameX, cy - ntm.tmHeight / 2, row.name, on && !unheard ? kText : kDim);
         SelectObject(dc, small_);
         // the bar, raised by half the scale's height when its numbers go under it
         const int wy = perRow ? cy - (th + px(4)) / 2 : cy;
@@ -903,9 +918,10 @@ void AnalysisWindow::paintChain(HDC dc, int d, const RECT& p, bool live) {
                 const int xp = std::min(barR - 1, xLevel(peak));
                 fill(dc, RECT{xp - std::max(1, px(1)), well.top - px(2), xp + std::max(1, px(1)), well.bottom + px(2)}, kText);
             }
-            if (i == kChainRows - 1) {
+            if (i == kChainRows - 1) { // the target the processing aims at (bypassed: none - grey)
                 const int xt = xLevel(v[pTarget] + v[pOutputGain]);
-                line(dc, xt, well.top - px(2), xt, well.bottom + px(2), kTarget, PS_SOLID, std::max(1, px(2)));
+                line(dc, xt, well.top - px(2), xt, well.bottom + px(2), bypassed ? kUnheard : kTarget, PS_SOLID,
+                     std::max(1, px(2)));
             }
             continue;
         }
@@ -913,7 +929,9 @@ void AnalysisWindow::paintChain(HDC dc, int d, const RECT& p, bool live) {
         line(dc, mid, well.top - px(2), mid, well.bottom + px(2), kDim);
         if (known && on) {
             const int xv = xDb(val);
-            if (xv != mid) fill(dc, RECT{std::min(mid, xv), well.top, std::max(mid, xv), well.bottom}, val > 0 ? kTeal : kOrange);
+            if (xv != mid)
+                fill(dc, RECT{std::min(mid, xv), well.top, std::max(mid, xv), well.bottom},
+                     unheard ? kUnheard : val > 0 ? kTeal : kOrange);
         }
         if (!on && !(known && std::fabs(val) >= 0.05)) text(dc, (barL + mid) / 2, wy - th / 2, L"off", kDim, TA_CENTER);
     }

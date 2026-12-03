@@ -105,6 +105,7 @@ void DeckMonitor::poll(DeckProcessor& deck, double fs, double dt) {
         historyTime_ = 0;
         DeckAnalysis::Point p;
         p.live = m.live;
+        p.bypassed = (m.flags & mfBypassed) != 0;
         p.inM = static_cast<float>(m.inM);
         p.outM = static_cast<float>(m.outM);
         p.leveller = static_cast<float>(m.levellerDb);

@@ -86,6 +86,7 @@ struct DeckAnalysis {
         float widthIn = 0, widthOut = 0;   // side / mid in % (StereoAnalyzer::widthPercent)
         float corrIn = 0, corrOut = 0;     // stereo correlation, -1 .. +1
         bool live = false;
+        bool bypassed = false; // the deck was bypassed (mfBypassed): its stages ran unheard - the graphs draw them grey
     };
     SpectrumAnalyzer specIn, specOut;
     StereoAnalyzer stereoIn, stereoOut;
