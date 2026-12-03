@@ -717,7 +717,10 @@ undithered at -22 dBc, and a 0.4-step tone vanished - fourth outside review, mea
 ### 14.2 Bypass
 
 The dry path is the input delayed by the same look-ahead, so processed and dry are aligned in time and the 20 ms
-bypass crossfade never jumps. Full bypass is the input, bit for bit.
+bypass crossfade never jumps. Full bypass is the input, bit for bit. The chain itself runs on while bypassed, unheard:
+the crossfade back needs its output, and the leveller and the compressors stay where the current music needs them, so
+switching Bypass off neither jumps nor starts from a cold gain. The analysis window draws that unheard processing
+grey.
 
 ### 14.3 Fades at start and stop
 

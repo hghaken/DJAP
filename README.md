@@ -54,7 +54,8 @@ Per deck, in this order (`docs/design.md` sections 2-4):
 
 The limiter look-ahead (default 1.5 ms, 0-5 ms) is the only latency the processing adds (the multiband filters let the
 lowest frequencies follow a few milliseconds later, as in any multiband processor); bypass is the input delayed by
-the same amount, bit-exact, so switching never jumps. Five shipped loudness presets go from easy listening to very loud
+the same amount, bit-exact, so switching never jumps (the processing runs on unheard while bypassed, so switching
+back starts at the right gain). Five shipped loudness presets go from easy listening to very loud
 (Gentle -18, Light -16, Medium -14, Loud -12, Very Loud -10 LUFS), and three follow a medium: FM Station (the dense FM sound at about -13 LUFS), DAB+ (EBU R 128: -23 LUFS, wide dynamics) and Web Stream (-16 LUFS, -2 dBTP for MP3 / AAC); every value of every loudness preset can be changed, and
 own loudness presets can be saved, renamed and deleted.
 
@@ -74,7 +75,7 @@ window its two parts are chosen and edited, and own sounds are saved, renamed an
 
 - `DJAP.exe` - the GUI: two deck strips (the sound, with the Sound window for its loudness preset and EQ - one choice
   when both decks share them -, processing /
-  bypass, an L and an R volume fader (0 dB down to off) with a Link box and a Mono box, meters for input and output loudness, true peak, the gain of
+  bypass, an L and an R volume fader (0 dB down to off; linked: one fader for both) with a Link box and a Mono box, meters for input and output loudness, true peak, the gain of
   every stage and the spectrum of input and output), a spectrum window (a click on a deck's spectrum: the EQ as a curve with points to drag, the
   MB Compressor bands with their gains, the deck's loudness preset and EQ, the four bass sliders - bass level,
   enhancer, width and frequency - and how long the spectrum is averaged), an analysis window (compressor curve, loudness and gain over the last minute,
