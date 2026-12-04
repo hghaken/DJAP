@@ -106,6 +106,7 @@ struct DeckConfig {
     bool processing = true, freeze = false;
     bool on[kStageCount] = {};
     double inputGain = 1.0, outputGainL = 1.0, outputGainR = 1.0; // the preset's output gain with the deck's L / R
+    double volumeL = 1.0, volumeR = 1.0; // the deck's L / R Volume faders alone: the bypass's volume
     double switchStep = 0.0, gainSmooth = 0.0, faderSmooth = 0.0; // faderSmooth: the output gain's (kFaderGlideS)
     // leveller (control rate)
     double aim = -14.0, levRange = 12.0, levStep = 0.0, levFastStep = 0.0, levFastUpStep = 0.0, holdLufs = -24.0,
@@ -296,6 +297,7 @@ private:
     double monoMix_ = 0.0; // 0 stereo .. 1 mono (DeckControl::mono), a 20 ms ramp
     bool settled_ = false; // no switch ramp, gain smoothing or retune running: the switch loop is skipped
     double inGain_ = 1.0, outGainL_ = 1.0, outGainR_ = 1.0;
+    double volL_ = 1.0, volR_ = 1.0; // the faders on the dry path (DeckConfig::volumeL / R), glided as outGain
 
     // look-ahead reconfiguration (handbook 9.4)
     int curLook_ = 0, wantLook_ = 0, lookState_ = 0, refill_ = 0;

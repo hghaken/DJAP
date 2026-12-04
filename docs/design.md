@@ -64,7 +64,8 @@ deck output
 ```
 
 Stereo-linked gains everywhere; every stage switchable with a 20 ms ramp; master bypass = the input delayed by the
-same look-ahead, bit-exact. The chain runs on while bypassed (the 20 ms crossfade back needs it, and the leveller and
+same look-ahead, bit-exact, at the deck's Volume faders (client, 2026-12-04: "in bypass the mouse wheel volume no
+longer works" - the faders, and the Windows volume that moves them, act on the dry path too; at 0 dB still bit-exact). The chain runs on while bypassed (the 20 ms crossfade back needs it, and the leveller and
 the compressors stay where the music needs them, so that switching back is seamless). The graphs show that unheard
 processing grey (client, 2026-12-03: "with Bypass On I still see changes in the graphs - is that right?" - asked
 whether to grey it: yes; 0.1.430 greyed the chain's steps, the compressor's curve and the gain history's bypassed
@@ -72,8 +73,8 @@ points; 2026-12-04: "in bypass everything grey"): while a deck is bypassed its w
 the loudness and EQ windows and the spectrum window's graph are turned grey on the finished picture
 (`theme::greyOut`: each pixel's luminance, 7/8); afterwards the analysis window's loudness and gain histories keep
 the bypassed points grey (`DeckAnalysis::Point::bypassed`, from `mfBypassed`; `kUnheard`). The main window's meter
-panel keeps its LED bars in colour (the deck's level, a clip, while playing); its stage rows and faders were already
-grey while bypassed.
+panel keeps its LED bars in colour (the deck's level, a clip, while playing); its stage rows and the Mono box are grey
+while bypassed - the Volume faders and Link not: they apply in bypass too (2026-12-04).
 
 **Changes while playing never click** (measured by `deck_test`, every parameter on a tone in the stage's own band):
 gains, make-up (the automatic make-up moves with threshold, ratio and knee), width, bass width, bass amount and
@@ -575,7 +576,9 @@ in a slot (the cap jumps there), the mouse wheel (a step per notch), a double-cl
 (`DeckSettings::gainL` / `gainR` / `gainLink`, `[Decks] GainLA=` ...; `DeckControl::gainL` / `gainR`): the preset's
 output gain times `volumeFactor` (0 when off) after the limiter, one factor per channel with a 40 ms one-pole
 (`kFaderGlideS`; 5 ms until the Windows volume keys moved them - each press was heard as a step), only down; another
-sound leaves it; bypass leaves it out (the deck stays bit-exact). Followed, the Windows volume moves them (client,
+sound leaves it; the bypass gets the faders alone (`DeckConfig::volumeL` / `volumeR`, the same glide; until 0.1.455
+bypass left them out and a bypassed deck played at full level whatever the faders or the volume keys said; at 0 dB the
+bypass stays bit-exact). Followed, the Windows volume moves them (client,
 2026-11-17: "the Windows volume changes the DJAP volume fader"; 8, Windows volume). Heard while dragging (`kMeterGainMoved`), saved when
 let go (`kMeterGainSet`). A first version (the same day) was one fader on the preset's Output gain: it moved with the
 sound and changed shipped presets - the client chose the deck. The plug-in's window has the same faders: the
@@ -1335,7 +1338,7 @@ the logo"). Steinberg's plug-in SDK (v3.8.1, MIT since 3.8) in `third_party/vst3
   values can be added or reordered without breaking a host's project. Four more: the preset list and the colour list
   (the presets and colours of the plug-in's `%APPDATA%\DJAP\DJAP-Plugin.ini`, or the shipped ones; a last entry "(other values)"; they
   grow and shrink with the preset window, announced with `restartComponent(kParamTitlesChanged)`), Bypass (the
-  host's bypass flag: the input delayed by the look-ahead) and the look-ahead (a list of the window's choices 0, 1.5,
+  host's bypass flag: the input delayed by the look-ahead, at the window's Volume faders - at 0 dB, their default, bit-exact) and the look-ahead (a list of the window's choices 0, 1.5,
   2, 3, 5 ms - so the host shows what runs; an old project's 0.5 or 1.0 ms runs as 1.5 - and the latency reported
   follows). All can be automated.
 - **Choosing a preset or colour** (window or host): the controller loads that preset's values, tells the host to

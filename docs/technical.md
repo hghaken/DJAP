@@ -84,7 +84,8 @@ so they share the same latency (they are mixed after DJAP, and a difference woul
   latency the processing reports - and the delay of a click or a drum hit's attack - is exactly the look-ahead. The
   filters do shift low frequencies a little later than that (their phase; 1.5).
 - **Nothing clicks.** Every change while playing is ramped or crossfaded (1.4).
-- **Bypass is exact.** The bypass path is the input delayed by the same look-ahead, bit for bit.
+- **Bypass is exact.** The bypass path is the input delayed by the same look-ahead, bit for bit; only the deck's
+  Volume faders act on it (14.2), and at 0 dB they leave it untouched.
 
 ### 1.3 Sample rates
 
@@ -705,7 +706,7 @@ The moving-average accumulator is re-summed exactly every 8192 samples to stop f
 
 The output gain (-15..0 dB) only turns down, so the ceiling holds. The deck's own volume - the main window's L and R
 Volume faders, 0 dB down to -60 dB or off (a factor of 0) per channel - multiplies it, one factor per channel with a
-40 ms one-pole glide (a volume key held down is one smooth ramp, not a step per press); it too only turns down, and bypass leaves it out. When DJAP follows the Windows volume, that volume
+40 ms one-pole glide (a volume key held down is one smooth ramp, not a step per press); it too only turns down, and it acts on the bypass too (14.2). When DJAP follows the Windows volume, that volume
 moves these faders (14.4). A clip guard then replaces non-finite values with
 0 and clamps to [-1, 1]; it never acts on a valid signal, and it is skipped in full bypass so bypass stays bit-exact.
 
@@ -726,7 +727,10 @@ undithered at -22 dBc, and a 0.4-step tone vanished - fourth outside review, mea
 ### 14.2 Bypass
 
 The dry path is the input delayed by the same look-ahead, so processed and dry are aligned in time and the 20 ms
-bypass crossfade never jumps. Full bypass is the input, bit for bit. The chain itself runs on while bypassed, unheard:
+bypass crossfade never jumps. Full bypass is the input at the deck's Volume faders - their factors, with the same
+40 ms glide, multiply the dry path too, so the faders and the Windows volume that moves them work while bypassed (until
+0.1.455 the bypass left them out, and a bypassed deck played at full level whatever they said); at 0 dB the factor is
+skipped and the bypass is the input, bit for bit. The chain itself runs on while bypassed, unheard:
 the crossfade back needs its output, and the leveller and the compressors stay where the current music needs them, so
 switching Bypass off neither jumps nor starts from a cold gain. The deck's graphs - the analysis window, the graph
 tabs of the loudness and EQ windows, the spectrum window - turn grey while it is bypassed.
@@ -1050,7 +1054,7 @@ Each area has its own test program (`tests/`, run all with `tools\run_tests.ps1 
 | True peak | Tech 3341 true-peak cases | +0.2 / -0.4 dB |
 | Compressor | static curve; step response | exact; 63 % in about 14 ms |
 | Limiter | +12 dBFS single samples at several look-aheads; +6 dBFS sine; fs/4 square; +9.5 dBFS noise bursts | sample peak <= ceiling; true peak (16x reference) <= ceiling + 0.1 dB |
-| Bypass | processing off | the input delayed by the look-ahead, bit-exact |
+| Bypass | processing off; with the faders at -6 dB / off; into the bypass at -12 dB; faders moved while bypassed | the input delayed by the look-ahead, bit-exact; the input times 10^(-6/20), silence; the input at -12 dB; no click |
 | Mono | a deck in mono; bypassed | left = right in every sample; the input |
 | Volume faders | one channel at -6 dB and one off; the scale both ways; the linked move; the Windows volume a 2 % press at a time; a change while playing | exact ratio, silence, the other channel bit-exact; every step back; every press down, at most 4 dB; the 40 ms glide as calculated |
 | Device recovery | a simulated clock through every case of the two fallbacks | the action of every 5 s look as the rule says |

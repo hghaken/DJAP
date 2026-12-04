@@ -787,16 +787,52 @@ void channelGains() {
                     "(%.4f)\n", f5, f40, target + (1.0 - target) * tau, f300, target);
         CHECK(f5 > 0.85 && std::fabs(f40 - (target + (1.0 - target) * tau)) < 0.03 && std::fabs(f300 - target) < 0.003);
     }
-    // bypassed: the input, unchanged, delayed by the look-ahead
+    // bypassed: the input at the faders' volume, delayed by the look-ahead (client, 2026-12-04: "in bypass the mouse
+    // wheel volume no longer works" - until then the bypass left the faders out, and with them the Windows volume) -
+    // L at -6 dB the input times 10^(-6/20), R at 0 dB the input bit for bit; off is silence
     c.processing = false;
     const Stereo b = runLive(v, c, l, r, {});
     const int lat = lookFrames(c.lookMs, fs);
-    size_t exact = 0;
-    for (size_t i = static_cast<size_t>(lat); i < b.l.size(); ++i)
-        exact += b.l[i] == l[i - static_cast<size_t>(lat)] && b.r[i] == r[i - static_cast<size_t>(lat)];
-    std::printf("   bypassed with the faders down: %zu of %zu frames the input\n", exact,
-                b.l.size() - static_cast<size_t>(lat));
-    CHECK(exact == b.l.size() - static_cast<size_t>(lat));
+    size_t exactR = 0, checkedL = 0;
+    double worstL = 0.0;
+    for (size_t i = static_cast<size_t>(lat); i < b.l.size(); ++i) {
+        const size_t k = i - static_cast<size_t>(lat);
+        exactR += b.r[i] == r[k];
+        if (std::fabs(l[k]) > 1e-3) {
+            ++checkedL;
+            worstL = std::max(worstL, std::fabs(b.l[i] / l[k] - want));
+        }
+    }
+    std::printf("   bypassed, L at -6 dB: %zu frames, largest ratio error %.2g; R at 0 dB: %zu of %zu frames the input\n",
+                checkedL, worstL, exactR, b.r.size() - static_cast<size_t>(lat));
+    CHECK(checkedL > b.l.size() / 2 && worstL < 1e-6);
+    CHECK(exactR == b.r.size() - static_cast<size_t>(lat));
+    DeckControl byOff = off;
+    byOff.processing = false;
+    const Stereo bo = runLive(v, byOff, l, r, {});
+    size_t silentBy = 0, inputL = 0;
+    for (size_t i = static_cast<size_t>(lat); i < bo.l.size(); ++i) {
+        silentBy += bo.r[i] == 0.0f;
+        inputL += bo.l[i] == l[i - static_cast<size_t>(lat)];
+    }
+    std::printf("   bypassed, R off: %zu frames silent, L %zu the input\n", silentBy, inputL);
+    CHECK(silentBy == bo.r.size() - static_cast<size_t>(lat) && inputL == bo.l.size() - static_cast<size_t>(lat));
+    // into the bypass with L at -12 dB: after the 20 ms crossfade the left channel is the input at -12 dB (the clicks
+    // of the switch and of the faders moved while bypassed: clicks())
+    {
+        DeckControl wet, dry;
+        wet.gainL = dry.gainL = -12.0;
+        dry.processing = false;
+        const Stereo x = runLive(v, wet, l, r, {{frames(1.0), v, dry}});
+        const double t12 = dbToLin(-12.0);
+        double worst12 = 0.0;
+        for (size_t i = frames(1.0) + frames(0.020) + 1; i < x.l.size(); ++i) {
+            const size_t k = i - static_cast<size_t>(lat);
+            if (std::fabs(l[k]) > 1e-3) worst12 = std::max(worst12, std::fabs(x.l[i] / l[k] - t12));
+        }
+        std::printf("   into the bypass at -12 dB: largest ratio error %.2g\n", worst12);
+        CHECK(worst12 < 1e-6);
+    }
 }
 
 void noAllocations() {
@@ -1117,6 +1153,15 @@ void clicks() {
     ratio = clickRatio(base, ctl, {{frames(3.0), base, by}, {frames(3.3), base, ctl}}, 3.0, 4.0, l, r);
     std::printf("   bypass on / off: %.2f\n", ratio);
     CHECK(ratio < 1.5);
+    // with the faders down (they hold on both paths), and the faders moved while bypassed (they glide there too)
+    {
+        DeckControl low = faders, lowBy = faders;
+        lowBy.processing = false;
+        ratio = clickRatio(base, low, {{frames(3.0), base, lowBy}, {frames(3.3), base, low}}, 3.0, 4.0, l, r);
+        const double r2 = clickRatio(base, by, {{frames(3.0), base, lowBy}, {frames(3.5), base, by}}, 3.0, 4.0, l, r);
+        std::printf("   bypass on / off with L off, R -6 dB: %.2f; faders moved while bypassed: %.2f\n", ratio, r2);
+        CHECK(ratio < 1.5 && r2 < 1.5);
+    }
     ratio = clickRatio(base, ctl, {{frames(3.0), base, fr}, {frames(3.3), base, ctl}}, 3.0, 4.0, l, r);
     std::printf("   freeze on / off: %.2f\n", ratio);
     CHECK(ratio < 1.5);

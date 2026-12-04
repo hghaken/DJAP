@@ -69,11 +69,11 @@ const wchar_t* const kTips[kTipParts] = {
     L"(0.5 dB a step near the top); double-click: back to 0 dB. Link on: one fader for both channels - its cap is the "
     L"louder one, the other moves as far (a difference between them stays, a blue mark at the other's place, until "
     L"one reaches an end); off: an L and an R fader, each on its own. The deck's own setting - another sound leaves "
-    L"it as it is. Grey: the deck is bypassed, and nothing is applied.",
+    L"it as it is. Also in Bypass: the deck is then its input at this volume.",
     L"Mono: this deck's left and right are mixed, (L + R) / 2, and both of its outputs carry that one sound - for a "
     L"mono sound system, or a speaker on one side only. From the deck's input on, so the leveller keeps the loudness "
     L"on target (a mono mix of wide music is a little quieter) and the limiter its ceiling; a switch glides in over "
-    L"20 ms. Off (stereo) by default; Bypass stays the unchanged input. The deck's own setting.",
+    L"20 ms. Off (stereo) by default; Bypass stays the stereo input (the box grey). The deck's own setting.",
 };
 
 void line(HDC dc, int x0, int y0, int x1, int y1, COLORREF c, int style = PS_SOLID, int width = 1) {
@@ -166,7 +166,7 @@ void ensureFonts(HWND hwnd, View& v) {
 
 // A fader cap of brushed metal (as the window's background): light at the top, darker below, its channel's letter
 // above and grip ridges under the dark centre line that the scale is read at; rounded, with a dark frame and a shadow.
-void paintCap(HDC dc, const RECT& c, bool on, double s, const char* letter, int th) {
+void paintCap(HDC dc, const RECT& c, double s, const char* letter, int th) {
     auto px = [s](double x) { return static_cast<int>(x * s + 0.5); };
     fill(dc, c.left + px(1), c.bottom, c.right + px(1), c.bottom + px(2), RGB(12, 13, 15)); // shadow
     const int round = std::max(4, px(6));
@@ -175,18 +175,18 @@ void paintCap(HDC dc, const RECT& c, bool on, double s, const char* letter, int 
     const int h = std::max(1, static_cast<int>(c.bottom - c.top));
     for (int y = c.top; y < c.bottom; ++y) {
         const double f = static_cast<double>(y - c.top) / h;
-        const int g = on ? static_cast<int>(236 - 86 * f) : static_cast<int>(122 - 40 * f);
+        const int g = static_cast<int>(236 - 86 * f);
         fill(dc, c.left, y, c.right, y + 1, RGB(g, g + 2, g + 5));
     }
-    fill(dc, c.left, c.top, c.right, c.top + 1, on ? RGB(252, 252, 253) : RGB(140, 142, 146)); // the lit top edge
+    fill(dc, c.left, c.top, c.right, c.top + 1, RGB(252, 252, 253)); // the lit top edge
     const int cy = (c.top + c.bottom) / 2, pitch = std::max(3, px(4)), inset = std::max(3, px(4));
-    text(dc, (c.left + c.right) / 2, (c.top + cy) / 2 - th / 2, letter, on ? RGB(38, 40, 44) : RGB(54, 56, 60), TA_CENTER);
+    text(dc, (c.left + c.right) / 2, (c.top + cy) / 2 - th / 2, letter, RGB(38, 40, 44), TA_CENTER);
     for (int k = 1; k <= 3; ++k) {
         const int y = cy + k * pitch;
-        fill(dc, c.left + inset, y, c.right - inset, y + 1, on ? RGB(112, 116, 122) : RGB(70, 72, 76));
-        fill(dc, c.left + inset, y + 1, c.right - inset, y + 2, on ? RGB(246, 247, 249) : RGB(130, 132, 136));
+        fill(dc, c.left + inset, y, c.right - inset, y + 1, RGB(112, 116, 122));
+        fill(dc, c.left + inset, y + 1, c.right - inset, y + 2, RGB(246, 247, 249));
     }
-    fill(dc, c.left, cy - std::max(1, px(1)), c.right, cy + std::max(1, px(1)), on ? RGB(24, 25, 27) : RGB(58, 60, 64));
+    fill(dc, c.left, cy - std::max(1, px(1)), c.right, cy + std::max(1, px(1)), RGB(24, 25, 27));
     SelectClipRgn(dc, nullptr);
     HBRUSH frame = CreateSolidBrush(RGB(10, 11, 12));
     FrameRgn(dc, rgn, frame, 1, 1);
@@ -203,7 +203,8 @@ void paintCap(HDC dc, const RECT& c, bool on, double s, const char* letter, int 
 void paintFaders(HWND hwnd, HDC dc, View& v, int l, int w, int margin, int top, int bottom, int th, double s) {
     auto px = [s](double x) { return static_cast<int>(x * s + 0.5); };
     const MeterViewData& d = v.d;
-    const bool on = d.processing, one = d.gainLink;
+    // the faders and Link apply in bypass too (the deck is then its input at their volume); Mono does not - grey there
+    const bool monoOn = d.processing, one = d.gainLink;
     v.single = one;
     const int capW = px(24), capH = px(34), cx[2] = {l + px(15), l + px(45)};
     const int faders = one ? 1 : 2, last = cx[faders - 1], mid = one ? l + w / 2 : (cx[0] + cx[1]) / 2;
@@ -221,7 +222,7 @@ void paintFaders(HWND hwnd, HDC dc, View& v, int l, int w, int margin, int top, 
     const double value[2] = {v.dragging >= 0 ? v.gain[0] : d.gainL, v.dragging >= 0 ? v.gain[1] : d.gainR};
     const int lead = value[1] > value[0] ? 1 : 0; // the louder channel: the one fader's cap while linked
     SelectObject(dc, v.font);
-    text(dc, mid, margin, "Volume", on ? kText : kDim, TA_CENTER);
+    text(dc, mid, margin, "Volume", kText, TA_CENTER);
     SelectObject(dc, v.small);
     char b[24];
     const int slotW = std::max(4, px(6));
@@ -229,7 +230,7 @@ void paintFaders(HWND hwnd, HDC dc, View& v, int l, int w, int margin, int top, 
         const double shown = one ? value[lead] : value[k];
         if (volumeOff(shown)) std::snprintf(b, sizeof b, "off");
         else std::snprintf(b, sizeof b, "%.1f", shown);
-        text(dc, one ? mid : cx[k], margin + th, b, on ? kText : kDim, TA_CENTER);
+        text(dc, one ? mid : cx[k], margin + th, b, kText, TA_CENTER);
         const int sl = cx[k] - slotW / 2;
         fill(dc, sl, top, sl + slotW, slotBottom, RGB(8, 9, 10));
         fill(dc, sl + slotW - 1, top, sl + slotW, slotBottom, RGB(66, 70, 76)); // the lit right edge
@@ -251,22 +252,22 @@ void paintFaders(HWND hwnd, HDC dc, View& v, int l, int w, int margin, int top, 
     if (one) {
         if (value[0] != value[1]) { // the quieter channel's place: a blue mark across the slot
             const int y = yOf(value[1 - lead]);
-            fill(dc, cx[0] - slotW / 2 - px(4), y - px(1), cx[0] + slotW / 2 + px(4), y + px(1) + 1, on ? kGainLine : kDim);
+            fill(dc, cx[0] - slotW / 2 - px(4), y - px(1), cx[0] + slotW / 2 + px(4), y + px(1) + 1, kGainLine);
         }
-        paintCap(dc, v.cap[0], on, s, "LR", sth);
+        paintCap(dc, v.cap[0], s, "LR", sth);
     } else {
         const char* const letters[2] = {"L", "R"};
-        for (int k = 0; k < 2; ++k) paintCap(dc, v.cap[k], on, s, letters[k], sth);
+        for (int k = 0; k < 2; ++k) paintCap(dc, v.cap[k], s, letters[k], sth);
     }
     // the Link and Mono boxes, one under the other: check boxes of the panel's own, blue with a white tick when on
     SIZE ts[2] = {};
     GetTextExtentPoint32W(dc, L"Link", 4, &ts[0]);
     GetTextExtentPoint32W(dc, L"Mono", 4, &ts[1]);
     const int lx = mid - (box + px(5) + std::max(ts[0].cx, ts[1].cx)) / 2;
-    auto checkBox = [&](int ty, bool checked, const char* name, LONG textW) {
+    auto checkBox = [&](int ty, bool checked, const char* name, LONG textW, bool lit) {
         const int ly = ty + (sth - box) / 2;
         fill(dc, lx, ly, lx + box, ly + box, kDim);
-        fill(dc, lx + 1, ly + 1, lx + box - 1, ly + box - 1, checked ? (on ? kGainLine : kDim) : RGB(16, 17, 19));
+        fill(dc, lx + 1, ly + 1, lx + box - 1, ly + box - 1, checked ? (lit ? kGainLine : kDim) : RGB(16, 17, 19));
         if (checked) {
             HPEN pen = CreatePen(PS_SOLID, std::max(2, px(1.6)), kWhite);
             HGDIOBJ old = SelectObject(dc, pen);
@@ -276,12 +277,12 @@ void paintFaders(HWND hwnd, HDC dc, View& v, int l, int w, int margin, int top, 
             SelectObject(dc, old);
             DeleteObject(pen);
         }
-        text(dc, lx + box + px(5), ty, name, on ? kText : kDim);
+        text(dc, lx + box + px(5), ty, name, lit ? kText : kDim);
         return RECT{lx - px(3), ty - px(2), lx + box + px(5) + textW + px(3), ty + sth + px(2)};
     };
     const int linkY = slotBottom + px(6), monoY = linkY + rowH;
-    v.link = checkBox(linkY, d.gainLink, "Link", ts[0].cx);
-    v.monoBox = checkBox(monoY, d.mono, "Mono", ts[1].cx);
+    v.link = checkBox(linkY, d.gainLink, "Link", ts[0].cx, true);
+    v.monoBox = checkBox(monoY, d.mono, "Mono", ts[1].cx, monoOn);
     if (one) { // one column for the one fader
         v.fader[0] = RECT{l, top - px(4), l + w, slotBottom + px(2)};
         v.fader[1] = RECT{};

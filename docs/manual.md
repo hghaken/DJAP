@@ -61,8 +61,9 @@ Things to know up front:
 
 - **Low latency.** The only latency DJAP adds is the limiter's look-ahead: 1.5 ms by default (0, 1.5, 2, 3 or 5 ms), the same for
   both decks so they stay in time with each other when mixed.
-- **Bypass is exact.** With a deck on Bypass its input goes out unchanged, bit for bit, delayed by the same
-  look-ahead - so switching between processed and unprocessed never shifts the sound in time.
+- **Bypass is exact.** With a deck on Bypass its input goes out unprocessed, delayed by the same look-ahead - so
+  switching between processed and unprocessed never shifts the sound in time. Only the deck's Volume faders still
+  apply (4.3); at 0 dB the input goes out bit for bit.
 - **No clicks.** Every change - a loudness preset, an EQ, a slider, a stage switched on or off - glides in over a few
   milliseconds. Starting and stopping the audio fade in and out.
 - **Everything is saved at once.** There is no Save button: every change is stored in the settings file.
@@ -372,7 +373,7 @@ that still shows every meter row and a readable spectrum.
   shows it whole). With linked presets deck B shows "linked to deck A".
 - **Analysis** opens the analysis window (8.1).
 - **Bypass Off / Bypass On.** Green "Bypass Off": the deck is processed. Red "Bypass On": the deck's input goes out
-  unchanged, delayed by the look-ahead. The processing runs on unheard, so that switching back is seamless - the
+  unprocessed, delayed by the look-ahead, at the deck's Volume faders (they and the Windows volume still work). The processing runs on unheard, so that switching back is seamless - the
   leveller and the compressors are already where the music needs them. The deck's graphs turn grey meanwhile: the
   analysis window (8.1), the graphs of the loudness and EQ windows (6.2) and the spectrum window (8.2). A
   click switches it; saved per deck.
@@ -420,8 +421,8 @@ panel shows one narrow fader for both channels, its cap marked **LR**: it moves 
 difference between them stays - the cap stands at the louder channel, and a blue mark in the slot shows where the
 other one is - until one reaches the top or the bottom; drawn all the way down, both are off. Without Link there are
 two faders, **L** and **R**, each moving on its own, for example to even out a louder speaker on one side. The faders are the deck's own: choosing another sound leaves them
-where they are, and they are saved with the deck (13). They are grey while the deck is bypassed: nothing is applied
-then. They are not the loudness preset's **Output gain** (6.3), which goes with the preset; the two add up.
+where they are, and they are saved with the deck (13). They work while the deck is bypassed too: its input then goes
+out at their volume (at 0 dB bit for bit). They are not the loudness preset's **Output gain** (6.3), which goes with the preset; the two add up.
 With **"The outputs follow the Windows volume"** on (5.2) the Windows volume moves them - the keyboard's volume keys,
 the taskbar slider. Windows' slider is the faders' travel: 100 % is the top, 0 % is off, about 50 % is -17 dB and 20 %
 -33 dB, and every press of a volume key (2 %) moves the faders as far - a small step near the top, larger ones low
@@ -433,7 +434,7 @@ A change of the faders - by hand, by a key - glides in over about 40 ms, so a he
 of its outputs carry that one sound - for a mono sound system, or a speaker on one side only (with the other fader
 off, as deck B in the picture). It works from the deck's input on, so the leveller keeps the loudness on target (a
 mono mix of wide music is a little quieter before it) and the limiter its ceiling. Switching glides in over 20 ms.
-Bypass stays the unchanged (stereo) input. Each deck has its own; it is saved with the deck (13).
+Bypass stays the stereo input (the box is grey then). Each deck has its own; it is saved with the deck (13).
 
 **Stage rows, right.** What each stage does now:
 
@@ -1159,7 +1160,7 @@ one above the other, so the histories and the scope get the width):
 
 The history is cleared at every start of the audio.
 
-**While a deck is bypassed** its output is its input, unchanged, but the processing runs on unheard, so that switching
+**While a deck is bypassed** its output is its input, unprocessed (at its Volume faders), but the processing runs on unheard, so that switching
 Bypass off again is seamless. The deck's whole row is grey then. When Bypass goes off again, the row has its colours
 back, and the loudness and gain histories keep the moments the deck was bypassed grey.
 
@@ -1313,7 +1314,7 @@ The window is one deck strip of the program:
   loudness and gains of the last 60 s, the scope and the goniometer. A click on a step of the chain opens its tab, as
   in the program.
 - **Bypass Off / Bypass On** - green "Bypass Off": the channel is processed; red "Bypass On": the input goes out
-  unchanged, delayed by the same look-ahead.
+  unprocessed, delayed by the same look-ahead, at the window's Volume faders.
 - **Sound** - the plug-in's sounds (see 9.3 and 4.6) with its **Edit...** button: the same Sound window as in the
   program, with the loudness preset and EQ lists and their Edit buttons (the loudness and EQ windows, chapters 6 and
   7, with every value, Save as, Rename, Delete and Reset). Beside it the sound's two parts.
@@ -1609,7 +1610,7 @@ Edit it only while the DJ software is closed.
 | **Threshold, ratio, knee, attack, release** | Where a compressor starts, how strongly it works, how gradually it starts, how fast it reacts and how fast it lets go. |
 | **Multiband** | Processing the audio in separate frequency bands. |
 | **Downward expander, gate** | The opposite of a compressor: what is quieter than its threshold is made quieter still - the noise reduction's way of taking hiss and hum out of pauses. A gate is a hard one: under the threshold, (nearly) nothing passes. |
-| **Bypass** | The deck's input goes out unprocessed. |
+| **Bypass** | The deck's input goes out unprocessed, at its Volume faders. |
 | **ASIO** | A low-latency audio driver standard for audio interfaces. |
 | **WASAPI** | Windows' own audio system; *exclusive* mode takes a device for one program. |
 | **Pre-fader** | A signal taken before the mixer's channel fader, so fader moves do not change it. |

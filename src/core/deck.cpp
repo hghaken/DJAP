@@ -143,8 +143,10 @@ DeckConfig makeDeckConfig(const PresetValues& in, const DeckControl& ctl, double
     c.on[sClipper] = on(pClipOn);
     c.on[sLimiter] = on(pLimOn);
     c.inputGain = dbToLin(v[pInputGain]);
-    c.outputGainL = dbToLin(v[pOutputGain]) * volumeFactor(ctl.gainL); // the faders: 0 = off
-    c.outputGainR = dbToLin(v[pOutputGain]) * volumeFactor(ctl.gainR);
+    c.volumeL = volumeFactor(ctl.gainL); // the faders: 0 = off
+    c.volumeR = volumeFactor(ctl.gainR);
+    c.outputGainL = dbToLin(v[pOutputGain]) * c.volumeL;
+    c.outputGainR = dbToLin(v[pOutputGain]) * c.volumeR;
     c.switchStep = 1.0 / (0.020 * fs); // 20 ms switch ramps
     c.gainSmooth = onePoleCoeff(0.005, fs);
     c.faderSmooth = onePoleCoeff(kFaderGlideS, fs);
@@ -664,6 +666,8 @@ void DeckProcessor::applyConfig(const DeckConfig& c) {
         inGain_ = c.inputGain;
         outGainL_ = c.outputGainL;
         outGainR_ = c.outputGainR;
+        volL_ = c.volumeL;
+        volR_ = c.volumeR;
         compMakeupS_ = c.compMakeup;
         bassGainS_ = c.bassGain;
         // the clipper's drive and bend too: resetStates ran before this configuration (cfg_ still the old one), and
@@ -1153,8 +1157,11 @@ void DeckProcessor::process(float* left, float* right, int frames) {
             inGain_ = toward(inGain_, c.inputGain, c.gainSmooth);
             outGainL_ = toward(outGainL_, c.outputGainL, c.faderSmooth);
             outGainR_ = toward(outGainR_, c.outputGainR, c.faderSmooth);
+            volL_ = toward(volL_, c.volumeL, c.faderSmooth);
+            volR_ = toward(volR_, c.volumeR, c.faderSmooth);
             settled_ = done && running_[sLeveller] == c.on[sLeveller] && masterMix_ == (c.processing ? 1.0 : 0.0) &&
-                       inGain_ == c.inputGain && outGainL_ == c.outputGainL && outGainR_ == c.outputGainR;
+                       inGain_ == c.inputGain && outGainL_ == c.outputGainL && outGainR_ == c.outputGainR &&
+                       volL_ == c.volumeL && volR_ == c.volumeR;
         }
 
         if (ctrlPos_ == 0) controlUpdate();
@@ -1368,9 +1375,13 @@ void DeckProcessor::process(float* left, float* right, int frames) {
         tap(ctLimiter, l, r);
 
         // output gain with the deck's L / R volume (only down), bypass crossfade, look-ahead reconfiguration fade,
-        // clip guard
+        // clip guard. The bypass is the input at the faders' volume (client, 2026-12-04: "in bypass the mouse wheel
+        // volume no longer works" - since the Windows volume moves the faders, 0.1.413, a bypassed deck played at full
+        // level whatever the faders or the volume keys said); at 0 dB still the input, bit for bit.
         l *= outGainL_;
         r *= outGainR_;
+        if (volL_ != 1.0) dl = static_cast<float>(dl * volL_);
+        if (volR_ != 1.0) dr = static_cast<float>(dr * volR_);
         float ol, orr;
         if (masterMix_ >= 1.0) {
             ol = static_cast<float>(l);
