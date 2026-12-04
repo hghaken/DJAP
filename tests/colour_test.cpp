@@ -268,6 +268,41 @@ void pointsInUse() {
 // The EQ's own count (client, 2026-12-04: an EQ independent of the loudness preset, up to ten points): ToneBands 3
 // ("MB") is the rule above, 4..10 a fixed count whatever the MB Compressor has. Ten fixed places low to high; body,
 // upper-mid and air come in at 9, 10 and 8 points and never with the MB rule (at most 7).
+// The count's - and + (and the mouse wheel) step the number of points; the count the MB Compressor gives is "MB"
+// (client, 2026-12-04, at "MB (6)": "bands + springt van 6 naar 4 ipv 7, bands - is grijs").
+void bandsSteps() {
+    std::printf("-- the EQ's count stepped by - and +\n");
+    PresetValues v = allOff();
+    v[pDensBands] = 6;
+    v[pToneBands] = kToneMbRule; // MB (6)
+    std::printf("   MB (6): - gives %g, + gives %g\n", toneBandsStepped(v, -1), toneBandsStepped(v, 1));
+    CHECK(toneBandsStepped(v, 1) == 7);
+    CHECK(toneBandsStepped(v, -1) == 5);
+    v[pToneBands] = 7;
+    CHECK(toneBandsStepped(v, -1) == kToneMbRule); // back on MB's count: MB
+    CHECK(toneBandsStepped(v, 1) == 8);
+    v[pToneBands] = 5;
+    CHECK(toneBandsStepped(v, 1) == kToneMbRule);
+    CHECK(toneBandsStepped(v, -1) == 4);
+    v[pToneBands] = 4;
+    CHECK(toneBandsStepped(v, -1) == 4); // the least: - is grey
+    v[pToneBands] = 10;
+    CHECK(toneBandsStepped(v, 1) == 10); // the most: + is grey
+    v[pToneBands] = 8;
+    CHECK(toneBandsStepped(v, 2) == 10);
+    CHECK(toneBandsStepped(v, -3) == 5); // over MB's count without stopping
+    v[pToneBands] = 6; // a fixed count equal to MB's (an older save, a host): steps away from it as MB does
+    CHECK(toneBandsStepped(v, 1) == 7 && toneBandsStepped(v, -1) == 5);
+    v[pDensBands] = 2; // MB (4): nothing under it
+    v[pToneBands] = kToneMbRule;
+    CHECK(toneBandsStepped(v, -1) == kToneMbRule);
+    CHECK(toneBandsStepped(v, 1) == 5);
+    v[pToneBands] = 5;
+    CHECK(toneBandsStepped(v, -1) == kToneMbRule);
+    v[pToneBands] = std::nan(""); // read as MB
+    CHECK(toneBandsStepped(v, 1) == 5);
+}
+
 void ownCount() {
     std::printf("-- the EQ's own point count\n");
     const int from[kTonePoints] = {4, 6, 4, 9, 5, 10, 4, 7, 4, 8};
@@ -584,6 +619,7 @@ int main() {
     subBass();
     pointsInUse();
     ownCount();
+    bandsSteps();
     curve();
     autoToneEveryPoint();
     autoToneShared();

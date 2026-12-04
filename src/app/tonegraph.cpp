@@ -386,6 +386,10 @@ bool ToneGraphs::dragValue2(int mark, POINT p, double& v) const {
 
 // The wheel steps a point's gain: over the point, its level line, or its name and value in the legend (or its
 // icon); over its upright line, its frequency.
+double ToneGraphs::stepped(int param, int steps) const {
+    return param == pToneBands ? toneBandsStepped(values_, steps) : GraphStrip::stepped(param, steps);
+}
+
 int ToneGraphs::wheelParam(POINT p) const {
     if (PtInRect(&bandsItem_, p)) return pToneBands;
     for (const Stepper& s : steppers_)

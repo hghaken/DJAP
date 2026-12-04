@@ -1080,7 +1080,10 @@ audio and the timer like the loudness window, in the program and in the plug-in.
   (`spectrum::nodeName` / `nodeColour`); the legend is measured for all ten once and laid out with those in use, and
   the strip's tooltips stay ten names and ten icons in the points' order (a point out of use: an empty
   rectangle), so the tooltip control's tools keep their numbers. Behind the title the count, "Bands MB (6)" or "8",
-  with - and + (`steppers_`), the mouse wheel and a reset icon (`icons_[0]`); the header's tooltips are cut around it
+  with - and + (`steppers_`), the mouse wheel and a reset icon (`icons_[0]`) - they give one point less or more, and
+  the count the MB Compressor gives is MB again (`toneBandsStepped`; client, 2026-12-04, at "MB (6)": "bands +
+  springt van 6 naar 4 ipv 7, bands - is grijs" - they stepped the list MB, 4 .. 10 until 0.1.473); the header's
+  tooltips are cut around it
   so their number stays the same whether the legend fits on the title's line or not. Then (client, the same
   day, with a picture of the points: "add horizontal and vertical drag lines, and add the values"): through each point
   an upright dashed line over the whole height (marks 4..7, with seven points 7..13, with ten 10..19: the frequency

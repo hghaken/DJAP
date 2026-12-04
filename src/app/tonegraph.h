@@ -37,6 +37,7 @@ protected:
     bool dragValue(int mark, POINT pt, double& value) const override;
     bool dragValue2(int mark, POINT pt, double& value) const override;
     int wheelParam(POINT pt) const override;
+    double stepped(int param, int steps) const override; // the count by its own rule (toneBandsStepped)
 
 private:
     std::wstring valueText(int point) const;

@@ -162,7 +162,7 @@ const ParamInfo kInfo[kParamCount] = {
     {"HighFrequency", "Tone", "High frequency", "Hz", 2500, 12000, 5000, 100, 0, false, "Centre of the high bell"},
     {"ToneBands", "Tone", "Bands", "", 3, 10, 3, 1, 0, false,
      "How many points the EQ has: MB = as many as the loudness preset's MB Compressor has bands (at least 4), or a "
-     "fixed 4 to 10"},
+     "fixed 4 to 10. - and + give one point less or more; at the MB Compressor's count it is MB again"},
     {"Air", "Tone", "Air", "dB", -12, 12, 0, 0.5, 1, false,
      "Bell around its frequency, above the treble's corner: shine and air; in use with 8 to 10 points (0 = off)"},
     {"AirFrequency", "Tone", "Air frequency", "Hz", 8000, 18000, 12000, 100, 0, false, "Centre of the air bell"},
@@ -484,6 +484,15 @@ int tonePointCount(const PresetValues& v) {
     const double b = v[pDensBands];
     if (!(b > 4.5)) return 4; // NaN too
     return b >= 6.5 ? 7 : b >= 5.5 ? 6 : 5;
+}
+
+double toneBandsStepped(const PresetValues& v, int steps) {
+    // the number of points one less or more (4..10); the count the MB Compressor gives is "MB" (client, 2026-12-04:
+    // from "MB (6)" + went to 4 and - was grey - the list order MB, 4 .. 10, not the counts)
+    PresetValues mb = v;
+    mb[pToneBands] = kToneMbRule;
+    const int count = std::min(kTonePoints, std::max(4, tonePointCount(v) + steps));
+    return count == tonePointCount(mb) ? kToneMbRule : count;
 }
 
 bool tonePointOn(const PresetValues& v, int point) {

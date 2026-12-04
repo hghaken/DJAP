@@ -1108,7 +1108,8 @@ loudness preset, 6.3): one more point for each band over four, so with **5 bands
 whatever the loudness preset has: 5 brings in the mid, 6 the low, 7 the high, **8** the **air** (12 kHz, above the
 treble), **9** the **body** (600 Hz) and **10** the **upper-mid** (1.8 kHz). From low to high the ten are bass, low,
 low-mid, body, mid, upper-mid, presence, high, treble and air; each is set like the four. Click - or + beside the
-count, or turn the mouse wheel over it; its arrow sets it back. A point the count leaves out is hidden and silent,
+count, or turn the mouse wheel over it, for one point less or more - from **MB (6)** + gives 7 and - gives 5, and
+the count the MB Compressor gives is **MB** again; its arrow sets it back. A point the count leaves out is hidden and silent,
 but keeps its values: it comes back as it was when the count does. The four stay where they are at every count, so
 the shipped EQs - and every EQ saved before this choice existed, which reads as MB - sound the same. With MB the EQ
 window shows the points of the deck it was opened from, and follows when that deck's band count changes. More points

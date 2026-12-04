@@ -254,6 +254,8 @@ inline constexpr int kTonePointGain[kTonePoints] = {pToneBass,     pToneLow,  pT
                                                     pToneUpperMid, pTonePresence, pToneHigh, pToneTreble, pToneAir};
 inline constexpr int kTonePointFrom[kTonePoints] = {4, 6, 4, 9, 5, 10, 4, 7, 4, 8}; // the count that brings it in
 int tonePointCount(const PresetValues& v);          // 4..10: ToneBands, or with "MB" max(4, the MB Compressor's bands)
+// ToneBands after `steps` presses of the EQ window's - (-1) or + (+1), or turns of the mouse wheel over the count.
+double toneBandsStepped(const PresetValues& v, int steps);
 bool tonePointOn(const PresetValues& v, int point); // point 0..9 in use
 std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, double>>& changes, bool couple);
 // The same rule for the noise reduction's three splits (changedSplit 0..2).
