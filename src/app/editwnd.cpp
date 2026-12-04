@@ -186,7 +186,9 @@ const StageSound kStageSound[] = {
      L"A fixed EQ on top of the loudness preset. Bass and treble are shelves: more bass gives warmth and weight, less tightens "
      L"a boomy mix; more treble gives clarity and air, less softens a harsh or noisy recording. Low-mid is the boom "
      L"and mud area (take some out for a cleaner sound); presence is where voices and leads sit (up = forward and "
-     L"clear, down = softer, further back). The leveller keeps the loudness, so only the balance changes."},
+     L"clear, down = softer, further back). With 5, 6 or 7 bands in the loudness preset's MB Compressor the EQ has as "
+     L"many points: the mid (1 kHz), then the low (180 Hz), then the high (5 kHz) come in - with fewer bands they "
+     L"keep their values and are silent. The leveller keeps the loudness, so only the balance changes."},
     {"Auto tone",
      L"Listens to each song and pulls its balance towards that of a well-balanced production: a thin old record gets "
      L"more bass, a dull one more highs, a boomy one less low end. Amount sets how far it pulls, maximum how much it "
@@ -295,12 +297,12 @@ std::wstring describe(const Preset& p, PresetKind kind) {
     std::wstring s;
     auto add = [&](const std::wstring& part) { s += (s.empty() ? L"" : L", ") + part; };
     if (kind == PresetKind::Colour) {
-        const struct {
-            Param p;
-            const wchar_t* name;
-        } tone[] = {{pToneBass, L"bass "}, {pToneLowMid, L"low-mid "}, {pTonePresence, L"presence "}, {pToneTreble, L"treble "}};
-        for (const auto& t : tone)
-            if (v[t.p] != 0.0) add(t.name + signedDb(v[t.p]));
+        static const wchar_t* const kTone[kTonePoints] = {L"bass ", L"low ",  L"low-mid ", L"mid ",
+                                                          L"presence ", L"high ", L"treble "};
+        for (int n = 0; n < kTonePoints; ++n) {
+            const double db = v[static_cast<size_t>(kTonePointGain[n])];
+            if (db != 0.0) add(kTone[n] + signedDb(db));
+        }
         wchar_t b[64];
         if (v[pAutoAmount] > 0) swprintf(b, 64, L"auto tone %.0f %%", v[pAutoAmount]), add(b);
         if (v[pSubAmount] > 0) swprintf(b, 64, L"sub bass %.0f %%", v[pSubAmount]), add(b);
@@ -471,7 +473,17 @@ void EditWindow::show(HWND owner, const std::string& preset, int deck, const std
 // The tabs' graphs follow the audio (the owner's timer, 20 times a second).
 void EditWindow::tick() {
     if (!hwnd_ || !IsWindowVisible(hwnd_)) return;
+    if (colour() && deckBands() != shownBands_) updateGraphs(); // the deck's band count changed elsewhere
     if (GraphStrip* strip = stripOn(tab_)) strip->refresh();
+}
+
+int EditWindow::deckBands() const {
+    if (live_ && deck_ >= 0 && deck_ < live_->decks())
+        return static_cast<int>(std::lround(live_->values(deck_)[pDensBands]));
+    if (deck_ >= 0 && deck_ < 2)
+        if (const Preset* loud = settings_.find(settings_.deck[deck_].preset))
+            return static_cast<int>(std::lround(loud->values[pDensBands]));
+    return 4;
 }
 
 void EditWindow::refresh() {
@@ -1011,11 +1023,16 @@ void EditWindow::updateGraphs() {
     const Preset* p = settings_.find(current_, kind_);
     if (!p) return;
     const PresetValues ref = referenceValues(settings_, current_, p->values, kind_);
+    // an EQ alone has no band count: the deck's loudness preset gives it the points in use (tonePointOn)
+    PresetValues shown = p->values;
+    if (colour()) shown[pDensBands] = shownBands_ = deckBands();
     for (GraphStrip* strip : strips()) {
         if (!strip->hwnd()) continue;
-        strip->setValues(p->values, ref);
+        strip->setValues(shown, ref);
         const std::vector<GraphStrip::Tip> all = strip->tips();
         for (size_t i = 0; i < all.size(); ++i) {
+            // a legend's items move with the values (the EQ's points in use)
+            tips_.setRect(strip->hwnd(), static_cast<UINT_PTR>(i + 1), all[i].rect);
             const int i0 = all[i].nameOf >= 0 ? all[i].nameOf : all[i].resetOf;
             if (i0 < 0) continue;
             const ParamInfo& in = paramInfo(i0);

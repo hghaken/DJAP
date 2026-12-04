@@ -59,9 +59,13 @@ void sections() {
         {"presence +4 @ 3000", pTonePresence, pTonePresenceFreq, SvfCoeffs::Bell, 0.9, 3000, 4},
         {"treble +6 @ 8000", pToneTreble, pToneTrebleFreq, SvfCoeffs::HighShelf, 0.70710678, 8000, 6},
         {"treble -6 @ 5000", pToneTreble, pToneTrebleFreq, SvfCoeffs::HighShelf, 0.70710678, 5000, -6},
+        {"low +5 @ 180", pToneLow, pToneLowFreq, SvfCoeffs::Bell, 0.9, 180, 5},
+        {"mid -4 @ 1000", pToneMid, pToneMidFreq, SvfCoeffs::Bell, 0.9, 1000, -4},
+        {"high +3 @ 5000", pToneHigh, pToneHighFreq, SvfCoeffs::Bell, 0.9, 5000, 3},
     };
     for (const Case& c : cases) {
         PresetValues v = allOff();
+        v[pDensBands] = 7; // every point in use
         v[c.gain] = c.db;
         v[c.freq] = c.hz;
         double worst = 0.0;
@@ -210,6 +214,55 @@ void subBass() {
     CHECK(peak == 0.0);
 }
 
+// The EQ's points in use follow the MB Compressor's band count: four always, the mid from 5 bands, the low from 6,
+// the high at 7 (client, 2026-12-04). A point out of use keeps its values and is silent.
+void pointsInUse() {
+    std::printf("-- EQ points in use per MB Compressor band count\n");
+    struct Point {
+        int n;
+        Param gain;
+        double hz;
+        int from;
+    };
+    const Point extra[] = {{1, pToneLow, 180, 6}, {3, pToneMid, 1000, 5}, {5, pToneHigh, 5000, 7}};
+    for (int bands = 1; bands <= kMaxBands; ++bands) {
+        PresetValues v = allOff();
+        v[pDensBands] = bands;
+        const int want = std::max(4, bands);
+        int on = 0;
+        for (int n = 0; n < kTonePoints; ++n) on += tonePointOn(v, n) ? 1 : 0;
+        CHECK(tonePointCount(v) == want);
+        CHECK(on == want);
+        double heard[3] = {};
+        for (int k = 0; k < 3; ++k) {
+            const Point& p = extra[k];
+            PresetValues one = v; // this point alone at +6 dB
+            one[p.gain] = 6;
+            heard[k] = gainAt(one, p.hz);
+            CHECK(tonePointOn(v, p.n) == (bands >= p.from));
+            // out of use: not a trace of it (the section is skipped); in use: its bell, +6 dB at its centre
+            if (bands < p.from) CHECK(heard[k] == 0.0);
+            else CHECK_NEAR(heard[k], 6.0, 0.05);
+            CHECK_NEAR(colourCurveDb(one, nullptr, fs, p.hz), heard[k], 0.05); // the curve says the same
+        }
+        std::printf("   %d bands: %d points; alone at +6 dB: low %+5.2f dB, mid %+5.2f dB, high %+5.2f dB\n", bands,
+                    tonePointCount(v), heard[0], heard[1], heard[2]);
+    }
+    // the four of every band count stay where they were: a shipped EQ sounds the same with 7 bands as with 4
+    PresetValues four = allOff(), seven = allOff();
+    for (PresetValues* x : {&four, &seven}) {
+        (*x)[pToneBass] = 3;
+        (*x)[pToneLowMid] = -1;
+        (*x)[pTonePresence] = 2;
+        (*x)[pToneTreble] = -1.5;
+    }
+    four[pDensBands] = 4;
+    seven[pDensBands] = 7;
+    for (double f : {40.0, 180.0, 1000.0, 5000.0, 12000.0}) CHECK_NEAR(gainAt(four, f), gainAt(seven, f), 1e-9);
+    CHECK(toneSectionOf(0) == 0 && toneSectionOf(1) == 6 && toneSectionOf(2) == 1 && toneSectionOf(3) == 7 &&
+          toneSectionOf(4) == 2 && toneSectionOf(5) == 8 && toneSectionOf(6) == 3 && toneSectionOf(7) == -1);
+}
+
 // The spectrum window's EQ curve (colourCurveDb) against the processing itself: a colour with every tone section
 // and the loudness contour, measured with steady sines.
 void curve() {
@@ -223,6 +276,13 @@ void curve() {
     v[pTonePresenceFreq] = 2500;
     v[pToneTreble] = -5;
     v[pToneTrebleFreq] = 9000;
+    v[pToneLow] = 3;
+    v[pToneLowFreq] = 200;
+    v[pToneMid] = -2;
+    v[pToneMidFreq] = 1200;
+    v[pToneHigh] = 4;
+    v[pToneHighFreq] = 5500;
+    v[pDensBands] = 7;
     v[pLoudness] = 50;
     double worst = 0;
     for (double f : {40.0, 100.0, 250.0, 400.0, 1000.0, 2500.0, 6000.0, 12000.0, 18000.0}) {
@@ -244,6 +304,7 @@ int main() {
     neutralAgain();
     autoTone();
     subBass();
+    pointsInUse();
     curve();
     return test::finish("colour_test");
 }

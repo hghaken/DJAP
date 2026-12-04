@@ -19,6 +19,28 @@ SvfCoeffs::Mode modeOf(int s) {
     return s == 0 || s == 4 ? SvfCoeffs::LowShelf : s == 3 || s == 5 ? SvfCoeffs::HighShelf : SvfCoeffs::Bell;
 }
 
+// The section of each EQ point, low to high (bass, low, low-mid, mid, presence, high, treble).
+constexpr int kSectionOfPoint[kTonePoints] = {0, 6, 1, 7, 2, 8, 3};
+
+// Section s's fixed gain and frequency from the values: a tone point's (0 dB while out of use), or the loudness
+// contour's. The one rule of the processing (makeColourConfig) and the curves (colourSectionDb).
+void sectionTarget(const PresetValues& v, int s, double& gain, double& hz) {
+    if (s == 4 || s == 5) {
+        const double loud = v[pLoudness] / 100.0;
+        gain = (s == 4 ? kLoudBassDb : kLoudTrebleDb) * loud;
+        hz = s == 4 ? kLoudBassHz : kLoudTrebleHz;
+        return;
+    }
+    for (int n = 0; n < kTonePoints; ++n)
+        if (kSectionOfPoint[n] == s) {
+            gain = tonePointOn(v, n) ? v[static_cast<size_t>(kTonePointGain[n])] : 0.0;
+            hz = v[static_cast<size_t>(kTonePointFreq[n])];
+            return;
+        }
+    gain = 0.0;
+    hz = 1000.0;
+}
+
 // The section the auto tone's band b corrects (band 2, 1 kHz, is the reference): -1 for none.
 int bandOfSection(int s) { return s == 0 ? 0 : s == 1 ? 1 : s == 2 ? 3 : s == 3 ? 4 : -1; }
 
@@ -53,17 +75,8 @@ bool ColourConfig::any() const {
 
 ColourConfig makeColourConfig(const PresetValues& v, double fs, double ctrlRate) {
     ColourConfig c;
-    const Param gain[4] = {pToneBass, pToneLowMid, pTonePresence, pToneTreble};
-    const Param freq[4] = {pToneBassFreq, pToneLowMidFreq, pTonePresenceFreq, pToneTrebleFreq};
-    for (int s = 0; s < 4; ++s) {
-        c.gainDb[s] = v[gain[s]];
-        c.hz[s] = v[freq[s]];
-    }
-    const double loud = v[pLoudness] / 100.0;
-    c.gainDb[4] = kLoudBassDb * loud;
-    c.hz[4] = kLoudBassHz;
-    c.gainDb[5] = kLoudTrebleDb * loud;
-    c.hz[5] = kLoudTrebleHz;
+    // the tone points and the contour; a point out of use glides to 0 dB and is skipped there
+    for (int s = 0; s < ColourConfig::kSections; ++s) sectionTarget(v, s, c.gainDb[s], c.hz[s]);
     c.autoAmount = v[pAutoAmount] / 100.0;
     c.autoMax = v[pAutoMax];
     c.autoA = onePoleCoeff(v[pAutoTime], ctrlRate);
@@ -256,12 +269,21 @@ bool ColourProcessor::finite() const {
     return std::isfinite(env_ + power_[0] + power_[1] + power_[2] + power_[3] + power_[4]);
 }
 
+int toneSectionOf(int point) { return point >= 0 && point < kTonePoints ? kSectionOfPoint[point] : -1; }
+
+int tonePointOfSection(int s) {
+    for (int n = 0; n < kTonePoints; ++n)
+        if (kSectionOfPoint[n] == s) return n;
+    return -1;
+}
+
 double colourSectionDb(const PresetValues& v, int s, double autoDb, double fs, double hz) {
-    const ColourConfig c = makeColourConfig(v, fs, fs / kColourBlock);
     if (s < 0 || s >= ColourConfig::kSections) return 0.0;
-    const double gain = c.gainDb[s] + (s < 4 ? autoDb : 0.0);
+    double fixed = 0.0, at = 1000.0; // the section alone: no whole configuration per pixel of a curve
+    sectionTarget(v, s, fixed, at);
+    const double gain = fixed + (s < 4 ? autoDb : 0.0);
     if (gain == 0.0) return 0.0;
-    const SvfCoeffs k = SvfCoeffs::design(modeOf(s), fs, c.hz[s], gain, modeOf(s) == SvfCoeffs::Bell ? kBellQ : kShelfQ);
+    const SvfCoeffs k = SvfCoeffs::design(modeOf(s), fs, at, gain, modeOf(s) == SvfCoeffs::Bell ? kBellQ : kShelfQ);
     return design::magnitudeDb(k, fs, hz);
 }
 

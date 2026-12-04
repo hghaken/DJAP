@@ -93,6 +93,9 @@ private:
     void updateRows();
     void updateRow(size_t r, bool moveSlider = true);
     void updateGraphs(); // the graph strips: values, reset values, the tooltips that name them
+    // The MB Compressor band count of the deck the window was opened from: the EQ window's Tone tab shows the points
+    // in use for it (params.h tonePointOn). From the deck's values (live_), else its loudness preset; 4 without one.
+    int deckBands() const;
     void resetParam(int param); // a value back to its reset value (a row's reset button, a strip's reset icon)
     void updateButtons();
     void updateAbout(bool relayout = true); // the description under the choice (relayout: its line count may move the rows)
@@ -134,6 +137,7 @@ private:
     theme::Metal metal_;
     std::string current_;
     int deck_ = 0;
+    int shownBands_ = -1; // the band count the graphs were given (deckBands)
     std::wstring deckA_ = L"deck A";
     std::wstring windowTitle_; // empty: "Loudness: <preset>" / "Colour: <colour>"
     std::vector<std::string> tabStages_; // the stage of each tab

@@ -907,9 +907,18 @@ double toneFor(int p) {
     case pSubFreq:
     case pLoudness:
         return 60;
+    case pToneLow:
+    case pToneLowFreq:
+        return 180;
     case pToneLowMid:
     case pToneLowMidFreq:
         return 350;
+    case pToneMid:
+    case pToneMidFreq:
+        return 1000;
+    case pToneHigh:
+    case pToneHighFreq:
+        return 5000;
     case pTonePresence:
     case pTonePresenceFreq:
         return 3000;
@@ -940,7 +949,7 @@ void clicks() {
     // L and R 90 degrees apart, so the side signal is not empty for the width stage
     std::vector<double> hz;
     std::vector<std::pair<Buffer, Buffer>> tones;
-    tones.reserve(8);
+    tones.reserve(16); // references into it are kept: never more tones than this
     auto tone = [&](double f) -> const std::pair<Buffer, Buffer>& {
         for (size_t i = 0; i < hz.size(); ++i)
             if (hz[i] == f) return tones[i];
@@ -960,6 +969,11 @@ void clicks() {
     colourBase[pToneLowMid] = -2;
     colourBase[pTonePresence] = 2;
     colourBase[pToneTreble] = 2;
+    colourBase[pToneLow] = 2; // the three points of 5 - 7 bands in use too
+    colourBase[pToneMid] = -2;
+    colourBase[pToneHigh] = 2;
+    colourBase[pDensBands] = 7;
+    loadDefaultSplits(colourBase, 7);
     colourBase[pSubAmount] = 30;
     colourBase[pLoudness] = 30;
     // the auto tone only for its own values: on a lone test tone it pulls the bands to their limits, and a 6 dB bass
@@ -1010,6 +1024,22 @@ void clicks() {
                               3.0, 4.0, l, r);
     std::printf("   bands 3 -> 7 -> 1 (10 ms apart): %.2f\n", ratio);
     CHECK(ratio < 1.5);
+
+    // the EQ's high point (+6 dB at 5 kHz) out of use and back: 7 bands -> 4 -> 7, its bell glides to 0 dB and back
+    {
+        PresetValues seven = base;
+        seven[pToneHigh] = 6;
+        seven[pDensBands] = 7;
+        loadDefaultSplits(seven, 7);
+        PresetValues four = seven;
+        four[pDensBands] = 4;
+        loadDefaultSplits(four, 4);
+        const auto& t = tone(5000);
+        ratio = clickRatio(seven, ctl, {{frames(3.0), four, ctl}, {frames(3.3), seven, ctl}}, 3.0, 4.0, t.first,
+                           t.second);
+        std::printf("   EQ high point +6 dB, bands 7 -> 4 -> 7 (5 kHz): %.2f\n", ratio);
+        CHECK(ratio < 1.5);
+    }
 
     // look-ahead 1.5 -> 0 -> 5 ms: fade out 5 ms, refill, fade in 5 ms (a short gap, no click)
     DeckControl l0 = ctl, l5 = ctl;

@@ -18,7 +18,9 @@ const COLORREF kPlot = RGB(22, 24, 27), kGrid = RGB(70, 74, 80), kDim = RGB(120,
                kOrange = RGB(240, 130, 50), kTeal = RGB(80, 215, 195),
                kPurple = RGB(175, 145, 245), kWell = RGB(44, 47, 52), kCurve = RGB(250, 220, 90);
 // the tone sections' own colours (points and their thin curves); the loudness contour grey
-const COLORREF kNodeColour[kNodes] = {RGB(120, 175, 255), RGB(205, 150, 255), RGB(255, 190, 110), RGB(130, 230, 160)};
+// bass blue, low tan, low-mid lilac, mid pink, presence orange, high red, treble green: neighbours apart
+const COLORREF kNodeColour[kNodes] = {RGB(120, 175, 255), RGB(220, 175, 135), RGB(205, 150, 255), RGB(255, 140, 190),
+                                      RGB(255, 190, 110), RGB(255, 120, 115), RGB(130, 230, 160)};
 const COLORREF kLoudColour = RGB(150, 155, 162);
 constexpr double kSpecTop = 0.0, kSpecBottom = -96.0; // spectrum scale (dB): 8 grid lines of 12 dB
 constexpr double kDensityRange = 12.0;                 // the density bands' gains: +-12 dB
@@ -77,13 +79,16 @@ std::wstring dbText(double db) {
 
 } // namespace
 
-const Param kNodeFreq[kNodes] = {pToneBassFreq, pToneLowMidFreq, pTonePresenceFreq, pToneTrebleFreq};
-const Param kNodeGain[kNodes] = {pToneBass, pToneLowMid, pTonePresence, pToneTreble};
+const Param kNodeFreq[kNodes] = {pToneBassFreq,     pToneLowFreq,  pToneLowMidFreq, pToneMidFreq,
+                                 pTonePresenceFreq, pToneHighFreq, pToneTrebleFreq};
+const Param kNodeGain[kNodes] = {pToneBass, pToneLow, pToneLowMid, pToneMid, pTonePresence, pToneHigh, pToneTreble};
 
 const wchar_t* nodeName(int n) {
-    static const wchar_t* const names[kNodes] = {L"Bass", L"Low-mid", L"Presence", L"Treble"};
+    static const wchar_t* const names[kNodes] = {L"Bass", L"Low", L"Low-mid", L"Mid", L"Presence", L"High", L"Treble"};
     return n >= 0 && n < kNodes ? names[n] : L"";
 }
+
+COLORREF nodeColour(int n) { return n >= 0 && n < kNodes ? kNodeColour[n] : kLoudColour; }
 
 int Geometry::xOf(double hz) const {
     const double lo = SpectrumAnalyzer::kLowHz, hi = SpectrumAnalyzer::kHighHz;
@@ -253,8 +258,11 @@ Geometry paint(HDC dc, const RECT& area, const Data& d, HFONT small, UINT dpi, b
             fixed.push_back({x, g.yOfEq(sumFixed)});
         }
         for (int sct = 0; sct < ColourConfig::kSections && big; ++sct) {
-            const double gain = sct < 4 ? d.values[kNodeGain[sct]] : d.values[pLoudness];
-            if (gain != 0.0) polyline(dc, section[sct], sct < 4 ? over(kNodeColour[sct], 0.7) : kLoudColour, 1);
+            const int pt = tonePointOfSection(sct); // -1: the loudness contour's
+            const double gain = pt < 0                      ? d.values[pLoudness]
+                                : tonePointOn(d.values, pt) ? d.values[static_cast<size_t>(kNodeGain[pt])]
+                                                            : 0.0;
+            if (gain != 0.0) polyline(dc, section[sct], pt >= 0 ? over(kNodeColour[pt], 0.7) : kLoudColour, 1);
         }
         bool autoMoves = false;
         for (double a : d.autoDb) autoMoves = autoMoves || a != 0.0;
@@ -270,6 +278,8 @@ Geometry paint(HDC dc, const RECT& area, const Data& d, HFONT small, UINT dpi, b
         }
         g.nodes = big;
         for (int nd = 0; nd < kNodes && big; ++nd) {
+            g.node[nd] = {-10000, -10000}; // out of use for the band count: not drawn, not taken
+            if (!tonePointOn(d.values, nd)) continue;
             const int x = g.xOf(d.values[kNodeFreq[nd]]), y = g.yOfEq(d.values[kNodeGain[nd]]);
             g.node[nd] = {x, y};
             const int r = nd == d.hotNode ? px(8) : px(6);

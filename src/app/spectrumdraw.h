@@ -38,10 +38,12 @@ struct Data {
     int snapSplit = -1;       // the split a dragged point sits on (drawn brighter), -1: none
 };
 
-// The tone sections a point moves: 0 bass, 1 low-mid, 2 presence, 3 treble.
-constexpr int kNodes = 4;
+// The EQ's points (params.h kTonePointFreq): 0 bass, 1 low, 2 low-mid, 3 mid, 4 presence, 5 high, 6 treble - those in
+// use for the deck's band count (tonePointOn) are drawn and dragged. Their names and colours are the EQ window's too.
+constexpr int kNodes = kTonePoints;
 extern const Param kNodeFreq[kNodes], kNodeGain[kNodes];
 const wchar_t* nodeName(int n);
+COLORREF nodeColour(int n);
 
 // Where the graph was painted: for the mouse.
 struct Geometry {
@@ -62,7 +64,8 @@ struct Geometry {
 };
 
 // Paints the graph into `area`. big: the spectrum window (scales on both sides - spectrum dB on the left, EQ dB on the
-// right -, the colour curve, wider labels); else the meter panel's compact layout. `small`: the labels' font.
-Geometry paint(HDC dc, const RECT& area, const Data& d, HFONT small, UINT dpi, bool big);
+// right -, the colour curve, wider labels); else the meter panel's compact layout. `font`: the labels' (small) font.
+// (Not named `small`: rpcndr.h, under GDI+, defines that as char.)
+Geometry paint(HDC dc, const RECT& area, const Data& d, HFONT font, UINT dpi, bool big);
 
 } // namespace ap::spectrum

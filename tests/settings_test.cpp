@@ -1225,6 +1225,27 @@ void coupled() {
         applyCoupled(one, {{pDensBands, 1}}, true);
         CHECK(one[pToneLowMidFreq] == s1 && one[pTonePresenceFreq] == s2);
     }
+    {
+        // the points of 5 - 7 bands couple only while in use: with 7 bands the high point on split 6 goes along with
+        // it; with fewer it rests where it is (silent, hidden) and is not pushed or pulled by the splits
+        PresetValues w = defaultValues();
+        w[pDensBands] = 7;
+        loadDefaultSplits(w, 7);
+        const double s6 = w[pDensSplit6];
+        w[pToneHighFreq] = s6;
+        applyCoupled(w, {{pDensSplit6, s6 * 1.1}}, true);
+        CHECK(w[pToneHighFreq] == s6 * 1.1);
+        applyCoupled(w, {{pDensBands, 4}}, true); // out of use: its frequency stays
+        CHECK(w[pToneHighFreq] == s6 * 1.1 && !tonePointOn(w, 5));
+        const double four3 = w[pDensSplit3];
+        w[pToneHighFreq] = four3; // on a split of 4 bands, out of use: the split moves alone
+        applyCoupled(w, {{pDensSplit3, four3 * 1.1}}, true);
+        CHECK(w[pToneHighFreq] == four3 && w[pDensSplit3] == four3 * 1.1);
+        applyCoupled(w, {{pToneHighFreq, 7000.0}}, true); // nor does it take a split along
+        CHECK(w[pDensSplit3] == four3 * 1.1);
+        std::printf("   the high point out of use with 4 bands: rests at %.0f Hz, the splits move alone\n",
+                    four3);
+    }
 }
 
 // The Setup window's Factory reset: the shipped presets, EQs and sounds as shipped, the own ones gone from the

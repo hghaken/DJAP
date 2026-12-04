@@ -115,7 +115,7 @@ protected:
     // columns under the title (as many as fit; two by two rather than three and one, three and two rather than four
     // and one).
     struct Legend {
-        static constexpr int kMax = 6;
+        static constexpr int kMax = 8; // the EQ's seven points
         int count = 0;
         int param[kMax] = {};
         const wchar_t* name[kMax] = {};

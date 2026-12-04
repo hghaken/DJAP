@@ -101,6 +101,12 @@ enum Param : int {
     pTonePresenceFreq,
     pToneTreble,
     pToneTrebleFreq,
+    pToneLow,           // three more bells, in use with 6 / 5 / 7 MB Compressor bands (tonePointOn)
+    pToneLowFreq,
+    pToneMid,
+    pToneMidFreq,
+    pToneHigh,
+    pToneHighFreq,
     pAutoAmount,        // auto tone: the balance per band pulled towards the reference
     pAutoMax,
     pAutoTime,
@@ -212,7 +218,7 @@ double attackFromFastDown(double fastDownDbPerS, double speedDbPerS);
 void loadDefaultSplits(PresetValues& v, int bands);
 // Moves the other splits when one split was changed, so splits keep rising and >= 1.25x apart.
 void enforceSplits(PresetValues& v, int changedSplit);
-// "Snap to bands" couples the EQ's four tone points to the MB Compressor's band splits (client, 2026-12-04: "couple
+// "Snap to bands" couples the EQ's tone points in use to the MB Compressor's band splits (client, 2026-12-04: "couple
 // them, also when I change the number of bands in the MB Compressor - everything must be dynamic"): a point whose
 // frequency is a used split's (within 0.5 %) moves with it. applyCoupled applies `changes` to a deck's values v - its
 // loudness preset and EQ together - with the split rules (a new band count loads its default splits, a moved split
@@ -220,8 +226,19 @@ void enforceSplits(PresetValues& v, int changedSplit);
 // split along (and stops where the split rules stop the split); a split moved - by hand, pushed by a neighbour, or by
 // a new band count (then the new split nearest to it) - takes its point along, within the point's range. Returns the
 // parameters whose values changed. The one rule for every window that moves them, in the program and the plug-in.
-inline constexpr int kTonePoints = 4;
-inline constexpr int kTonePointFreq[kTonePoints] = {pToneBassFreq, pToneLowMidFreq, pTonePresenceFreq, pToneTrebleFreq};
+// The EQ's points from low to high: bass shelf, low, low-mid, mid, presence, high, treble shelf. Four are always in
+// use; the loudness preset's MB Compressor band count brings the others in - 5 bands the mid (1 kHz), 6 the low
+// (180 Hz) too, 7 the high (5 kHz) too (client, 2026-12-04: "with 5, 6 or 7 bands in the loudness preset the EQ has
+// as many bands; the EQ never has fewer than 4"). A point out of use keeps its values but is silent and hidden; it
+// comes back with them when the band count does. Only the band count counts, the MB Compressor on or off.
+inline constexpr int kTonePoints = 7;
+inline constexpr int kTonePointFreq[kTonePoints] = {pToneBassFreq,     pToneLowFreq,  pToneLowMidFreq, pToneMidFreq,
+                                                    pTonePresenceFreq, pToneHighFreq, pToneTrebleFreq};
+inline constexpr int kTonePointGain[kTonePoints] = {pToneBass,     pToneLow,  pToneLowMid, pToneMid,
+                                                    pTonePresence, pToneHigh, pToneTreble};
+inline constexpr int kTonePointFrom[kTonePoints] = {4, 6, 4, 5, 4, 7, 4}; // the band count that brings the point in
+int tonePointCount(const PresetValues& v);          // 4..7: max(4, the MB Compressor's bands)
+bool tonePointOn(const PresetValues& v, int point); // point 0..6 in use
 std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, double>>& changes, bool couple);
 // The same rule for the noise reduction's three splits (changedSplit 0..2).
 void enforceNoiseSplits(PresetValues& v, int changedSplit);

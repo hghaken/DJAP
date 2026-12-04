@@ -148,6 +148,18 @@ const ParamInfo kInfo[kParamCount] = {
      "Centre of the presence bell"},
     {"Treble", "Tone", "Treble", "dB", -12, 12, 0, 0.5, 1, false, "High shelf: more or less highs above its corner (0 = off)"},
     {"TrebleCorner", "Tone", "Treble corner", "Hz", 3000, 16000, 8000, 100, 0, false, "Where the treble shelf starts"},
+    {"Low", "Tone", "Low", "dB", -12, 12, 0, 0.5, 1, false,
+     "Bell around its frequency, between the bass and the low-mid: kick and body; in use when the loudness preset's "
+     "MB Compressor has 6 or 7 bands (0 = off)"},
+    {"LowFrequency", "Tone", "Low frequency", "Hz", 60, 500, 180, 5, 0, false, "Centre of the low bell"},
+    {"Mid", "Tone", "Mid", "dB", -12, 12, 0, 0.5, 1, false,
+     "Bell around its frequency, between the low-mid and the presence: the body of voices and instruments; in use "
+     "when the loudness preset's MB Compressor has 5, 6 or 7 bands (0 = off)"},
+    {"MidFrequency", "Tone", "Mid frequency", "Hz", 400, 2500, 1000, 10, 0, false, "Centre of the mid bell"},
+    {"High", "Tone", "High", "dB", -12, 12, 0, 0.5, 1, false,
+     "Bell around its frequency, between the presence and the treble: hi-hats, sibilance, edge; in use when the "
+     "loudness preset's MB Compressor has 7 bands (0 = off)"},
+    {"HighFrequency", "Tone", "High frequency", "Hz", 2500, 12000, 5000, 100, 0, false, "Centre of the high bell"},
     {"AutoTone", "Auto tone", "Amount", "%", 0, 100, 0, 5, 0, false,
      "Pulls each song's balance (bass, low-mid, presence, treble against the mids) towards that of late-80s dance "
      "and pop productions: a thin old recording gets more bass, a dull one more highs (0 = off)"},
@@ -447,6 +459,16 @@ void enforceSplits(PresetValues& v, int changed) {
 
 void enforceNoiseSplits(PresetValues& v, int changed) { enforceSplitsAt(v, pNoiseSplit1, kNoiseSplits, changed); }
 
+int tonePointCount(const PresetValues& v) {
+    const double b = v[pDensBands];
+    if (!(b > 4.5)) return 4; // NaN too
+    return b >= 6.5 ? 7 : b >= 5.5 ? 6 : 5;
+}
+
+bool tonePointOn(const PresetValues& v, int point) {
+    return point >= 0 && point < kTonePoints && kTonePointFrom[point] <= tonePointCount(v);
+}
+
 std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, double>>& changes, bool couple) {
     const PresetValues before = v;
     auto usedSplits = [](const PresetValues& x) {
@@ -455,11 +477,11 @@ std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, 
     auto split = [](int k) { return static_cast<size_t>(pDensSplit1 + k); };
     auto pointOf = [](int n) { return static_cast<size_t>(kTonePointFreq[n]); };
     auto apart = [](double a, double b) { return a > 0.0 && b > 0.0 ? std::fabs(std::log(a / b)) : 1e9; };
-    // the pairs as they are: each point on the used split it sits on
+    // the pairs as they are: each point in use on the used split it sits on (a point out of use keeps its place)
     int pairOf[kTonePoints];
     for (int n = 0; n < kTonePoints; ++n) {
         pairOf[n] = -1;
-        if (!couple) continue;
+        if (!couple || !tonePointOn(before, n)) continue;
         for (int k = 0; k < usedSplits(before); ++k)
             if (apart(before[pointOf(n)], before[split(k)]) <= std::log(1.005)) pairOf[n] = k;
     }
@@ -492,7 +514,7 @@ std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, 
         // point goes along, within the point's range
         for (int n = 0; n < kTonePoints; ++n) {
             const int k = pairOf[n];
-            if (k < 0 || pointMoved[n]) continue;
+            if (k < 0 || pointMoved[n] || !tonePointOn(v, n)) continue; // fewer bands: the point rests where it is
             int to = bands ? -1 : k;
             if (bands)
                 for (int j = 0; j < usedSplits(v); ++j)

@@ -377,14 +377,23 @@ volume.
 
 ### 5.1 Tone
 
-Four sections, each a state-variable filter (2.3):
+Four to seven sections, each a state-variable filter (2.3):
 
-| Section | Type | Gain | Frequency |
-|---|---|---|---|
-| Bass | low shelf, Q 0.71 | -12..+12 dB | 40..250 Hz (100) |
-| Low-mid | bell, Q 0.9 | -12..+12 dB | 150..1000 Hz (350) |
-| Presence | bell, Q 0.9 | -12..+12 dB | 1000..6000 Hz (3000) |
-| Treble | high shelf, Q 0.71 | -12..+12 dB | 3000..16000 Hz (8000) |
+| Section | Type | Gain | Frequency | In use |
+|---|---|---|---|---|
+| Bass | low shelf, Q 0.71 | -12..+12 dB | 40..250 Hz (100) | always |
+| Low | bell, Q 0.9 | -12..+12 dB | 60..500 Hz (180) | 6 or 7 MB Compressor bands |
+| Low-mid | bell, Q 0.9 | -12..+12 dB | 150..1000 Hz (350) | always |
+| Mid | bell, Q 0.9 | -12..+12 dB | 400..2500 Hz (1000) | 5, 6 or 7 bands |
+| Presence | bell, Q 0.9 | -12..+12 dB | 1000..6000 Hz (3000) | always |
+| High | bell, Q 0.9 | -12..+12 dB | 2500..12000 Hz (5000) | 7 bands |
+| Treble | high shelf, Q 0.71 | -12..+12 dB | 3000..16000 Hz (8000) | always |
+
+The EQ has as many points as the MB Compressor of the deck's loudness preset has bands, but never fewer than four:
+5 bands bring in the mid, 6 the low too, 7 the high too. The four of every band count keep their places, so an EQ
+sounds the same at any band count as long as the new bells are at 0 dB. A bell the band count leaves out keeps its
+values but is silent: its gain glides to 0 dB like any other change (no click: `deck_test`, the high point at +6 dB
+going from 7 bands to 4 and back) and is then skipped.
 
 Targets glide with a 25 ms one-pole. Each section is redesigned once per control block (16 samples) when it moved
 by at least 0.005 dB or 0.05 Hz, and its coefficients are ramped linearly per sample from the old design to the new

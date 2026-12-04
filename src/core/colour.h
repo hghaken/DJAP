@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// A deck's colour (docs/design.md 3.3): tone EQ (bass shelf, low-mid bell, presence bell, treble shelf), the auto
+// A deck's colour (docs/design.md 3.3): tone EQ (bass shelf, low-mid bell, presence bell, treble shelf, and with 5 - 7
+// MB Compressor bands the mid, low and high bells - params.h tonePointOn), the auto
 // tone that pulls each song's balance towards a reference, a sub bass an octave under the bass, and a loudness
 // contour for quiet listening. Right after the leveller and input gain, before the compressor: the dynamics take
 // the extra energy, the leveller keeps the loudness. Every filter is a state-variable filter whose gain and frequency
@@ -15,8 +16,10 @@ constexpr int kColourBlock = 16; // samples per control() call: the deck's contr
 
 // The colour part of a deck's configuration (trivially copyable, inside DeckConfig).
 struct ColourConfig {
-    static constexpr int kSections = 6; // bass, low-mid, presence, treble, loudness bass, loudness treble
-    double gainDb[kSections] = {}, hz[kSections] = {100, 350, 3000, 8000, 100, 10000};
+    // bass, low-mid, presence, treble (the auto tone corrects these four), loudness bass, loudness treble, low, mid,
+    // high (0 dB while out of use)
+    static constexpr int kSections = 9;
+    double gainDb[kSections] = {}, hz[kSections] = {100, 350, 3000, 8000, 100, 10000, 180, 1000, 5000};
     double autoAmount = 0.0, autoMax = 6.0;   // 0..1, dB
     double autoA = 0.0, autoFastA = 0.0;      // control-rate one-poles of the measurement (slow, first seconds)
     double subGain = 0.0, subHz = 80.0;
@@ -82,12 +85,17 @@ private:
     SvfState subSt_[4];
 };
 
-// The colour's frequency response in dB at hz: the four tone sections (each with the auto tone's correction
-// `autoDb[0..3]`, dB; nullptr = none) and the loudness contour, as the processing designs them. The sub bass is a
+// The colour's frequency response in dB at hz: the tone sections in use (the first four each with the auto tone's
+// correction `autoDb[0..3]`, dB; nullptr = none) and the loudness contour, as the processing designs them. The sub bass is a
 // generated tone, not a filter: not in the curve. For the spectrum window's EQ curve.
 double colourCurveDb(const PresetValues& v, const double* autoDb, double fs, double hz);
-// The same for one section s (0 bass, 1 low-mid, 2 presence, 3 treble, 4 / 5 the loudness contour's bass / treble).
+// The same for one section s (0 bass, 1 low-mid, 2 presence, 3 treble, 4 / 5 the loudness contour's bass / treble,
+// 6 low, 7 mid, 8 high; 0 dB for a point out of use).
 double colourSectionDb(const PresetValues& v, int s, double autoDb, double fs, double hz);
+// The section of EQ point n (params.h kTonePointFreq: 0 bass .. 6 treble), and the point of section s (-1 for the
+// loudness contour's two).
+int toneSectionOf(int point);
+int tonePointOfSection(int s);
 
 // Long-term balance of a mono signal in the auto tone's bands: each band's mean power against the 1 kHz band, in dB
 // (silent stretches left out). For calibrating the reference and checking it (DJAPCmd --tone).

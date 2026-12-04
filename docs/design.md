@@ -241,14 +241,35 @@ enhancer frequency and bass split. (The earlier preset value
 | Stage | Parameter | Unit | Default | Range | Reason |
 |---|---|---|---|---|---|
 | Tone | bass / corner | dB / Hz | 0 / 100 | -12..+12 / 40..250 | low shelf, Q 0.71: more bass for thin recordings, less for boomy ones; the leveller keeps the loudness, so +9 does not eat headroom |
+| | low / frequency | dB / Hz | 0 / 180 | -12..+12 / 60..500 | bell, Q 0.9: kick and body; in use with 6 or 7 MB Compressor bands (below) |
 | | low-mid / frequency | dB / Hz | 0 / 350 | -12..+12 / 150..1000 | bell, Q 0.9: boom and mud of older and live recordings |
+| | mid / frequency | dB / Hz | 0 / 1000 | -12..+12 / 400..2500 | bell, Q 0.9: the body of voices and instruments; in use with 5, 6 or 7 bands |
 | | presence / frequency | dB / Hz | 0 / 3000 | -12..+12 / 1000..6000 | bell, Q 0.9: voices and leads forward or back |
+| | high / frequency | dB / Hz | 0 / 5000 | -12..+12 / 2500..12000 | bell, Q 0.9: hi-hats, sibilance, edge; in use with 7 bands |
 | | treble / corner | dB / Hz | 0 / 8000 | -12..+12 / 3000..16000 | high shelf, Q 0.71: dull or harsh recordings |
 | Auto tone | amount | % | 0 | 0..100 | pulls each song's balance towards a reference (below); 0 = off |
 | | maximum | dB | 6 | 0..9 | largest correction per band; the treble gets half, since the top of an old recording is often its hiss |
 | | time | s | 10 | 2..60 | averaging time of the measurement; 1.5 s during the first 6 s of music, so a new song is corrected soon |
 | Sub bass | amount / frequency | % / Hz | 0 / 80 | 0..100 / 40..120 | adds an octave below the bass a recording does not have (60s / 70s records were cut without it) |
 | Contour | amount | % | 0 | 0..100 | equal-loudness contour for quiet listening: low shelf 100 Hz up to +9 dB, high shelf 10 kHz up to +4 dB |
+
+**Points per band count.** Client, 2026-12-04: "when I have selected 5, 6 or 7 bands in the loudness preset, I want
+the same number of bands in the EQ, with the adjustments the 4 bands have now; the EQ's minimum stays 4". The EQ has
+as many points as the MB Compressor of the deck's loudness preset has bands, at least four: max(4, bands) - 5 bands
+bring in the mid (1 kHz), 6 the low (180 Hz) too, 7 the high (5 kHz) too (`tonePointCount` / `tonePointOn` in
+params.h; only the count counts, the stage on or off). The client's two choices: **fixed places** - the four points
+keep their meaning, ranges and defaults, so every shipped and own EQ sounds as before, and the new bells sit between
+them (from low to high: bass, low, low-mid, mid, presence, high, treble; `kTonePointFreq` / `kTonePointGain`); and
+**kept, silent** - a point the band count leaves out keeps its values but is hidden and silent (its section glides to
+0 dB in 25 ms and is then skipped, as every section at 0 dB), and comes back with its values when the band count
+does. The new values are colour parameters like the others (after `pToneTrebleFreq`; ini keys `Low`, `LowFrequency`,
+`Mid`, `MidFrequency`, `High`, `HighFrequency`; old EQs read them as 0 dB). The processing has nine sections: the
+four, the contour's two, then low, mid and high (`toneSectionOf`) - the auto tone corrects the first four only, so its
+indices and `MeterRecord::autoToneDb[4]` stay. An EQ is chosen apart from a loudness preset, so the EQ window takes
+the band count of the deck it was opened from (`EditWindow::deckBands`: the deck's values, else its loudness preset)
+and follows a change of it (its timer); the spectrum window and the meter panel's curve read the deck's values. Snap
+to bands couples only the points in use: one out of use rests where it is, not moved by the splits and not moving
+them (`applyCoupled`).
 
 **Filters.** Every section is a trapezoidal state-variable filter (Simper) designed at the control rate (16 samples)
 and ramped linearly per sample from the old to the new coefficients, so a moving gain or frequency does not zipper
@@ -590,7 +611,8 @@ deck's colour as an EQ curve (right scale, +-12 dB - client, 2026-10-26: "the sc
 scales now share their grid, 8 lines of 12 dB on the left, 8 steps of 3 dB on the right, a label on each; `colourCurveDb` / `colourSectionDb` in `colour.*`, the
 processing's own section designs, checked against it to 0.01 dB in `colour_test`): thick = now, with the auto
 tone's correction (sent in the meter records, `MeterRecord::autoToneDb`), dashed = without it, thin = each section;
-the sub bass's range shaded. A point per tone section (bass, low-mid, presence, treble) is dragged in the
+the sub bass's range shaded. A point per tone section in use (bass, low, low-mid, mid, presence, high, treble -
+four to seven: 3.3 "Points per band count") is dragged in the
 parameters' own steps (`paramPositionOf` / `paramValueAt`): x = frequency, y = gain; a double-click sets the gain
 to 0 dB; it edits the deck's colour preset like the colour window (heard at once, saved on release). Deck A / B
 buttons with two decks; Loudness and Colour lists (client, 2026-10-26: as the main window's lists, both decks when
@@ -1003,10 +1025,15 @@ audio and the timer like the loudness window, in the program and in the plug-in.
 - **Tone** (`tonegraph.*`, one panel): the EQ curve over the input (area) and output (line) spectrum - each section
   with `colourSectionDb`, the total thick, the contour grey, the sub bass's range shaded as in the spectrum window, the
   curve with the auto tone's corrections now dashed; four points in the spectrum window's colours dragged both ways; a
-  legend of four (name, gain and frequency) whose arrows set a point's gain and frequency back. Then (client, the same
+  legend of four (name, gain and frequency) whose arrows set a point's gain and frequency back. Since 2026-12-04 a
+  point per section in use - four to seven, 3.3 "Points per band count" - with the spectrum window's names and colours
+  (`spectrum::nodeName` / `nodeColour`); the legend is measured for all seven once and laid out with those in use, and
+  the strip's tooltips stay seven names and seven icons in the points' order (a point out of use: an empty
+  rectangle), so the tooltip control's tools keep their numbers. Then (client, the same
   day, with a picture of the points: "add horizontal and vertical drag lines, and add the values"): through each point
-  an upright dashed line over the whole height (marks 4..7: the frequency alone) and a level one over at most half the
-  way to the nearest other point (marks 8..11: the gain alone), taken anywhere along them (`lineAt`), giving way to
+  an upright dashed line over the whole height (marks 4..7, since the seven points 7..13: the frequency alone) and a
+  level one over at most half the way to the nearest other point (marks 8..11, now 14..20: the gain alone), taken
+  anywhere along them (`lineAt`), giving way to
   the names; each name carries "+3.0 dB 100 Hz", over its point - under it where the top or the name before it is in
   the way. Found with it: a changed value adds "Some values are changed (bold)." to a shipped preset's description,
   whose second line was cut off until the next resize - its height is now measured with that sentence from the start
@@ -1275,7 +1302,7 @@ preset (`[Preset X]`) and per colour (`[Colour X]`), readable and editable by ha
 | Presets | all 8 shipped presets render a test playlist; reset restores shipped values; own presets survive a restart | output I within 1 LU of each preset's target at -18 and -9 LUFS in (Gentle also -6); TP <= ceiling; Gentle -> Very Loud rising loudness; FM Station and Web Stream / DAB+ within 1 LU of target + output gain, true peak <= their ceiling |
 | Width | left tone at 200 % / 0 %; mono stays mono | L 1.5 / R 0.5; 0.5 / 0.5 |
 | Graphs | FFT against a DFT; sines 50 Hz - 18 kHz; correlation and width of mono, opposite, unrelated and half-side signals | 1e-12; 20 log10(A) +0 / -1.5 dB within a bin; +-0.05 / 1 % |
-| Colour (3.3) | every tone section against its analog prototype; loudness contour at 100 %; neutral again; auto-tone correction and hold; sub bass on a 60 Hz tone and on silence; changing every colour parameter while playing (`deck_test` clicks) | 0.02 dB; +8.9 dB at 30 Hz, +3.9 dB at 16 kHz; bit-exact; reference - balance, clamped; 30 Hz -2.3 dB at 100 %, nothing; no click |
+| Colour (3.3) | every tone section against its analog prototype; loudness contour at 100 %; neutral again; auto-tone correction and hold; sub bass on a 60 Hz tone and on silence; changing every colour parameter while playing (`deck_test` clicks); the points in use for 1..7 MB Compressor bands, each new bell alone at +6 dB, the four unchanged by the band count; the high point at +6 dB going out of use and back (bands 7 -> 4 -> 7); Snap to bands with a point out of use (`settings_test`) | 0.02 dB; +8.9 dB at 30 Hz, +3.9 dB at 16 kHz; bit-exact; reference - balance, clamped; 30 Hz -2.3 dB at 100 %, nothing; no click; max(4, bands) points, +6.00 dB in use and exactly 0 out of use; no click; it rests, the splits move alone |
 | Colour stages | 50 Hz, 5 kHz, 7 kHz, 1 kHz selectivity | handbook 10.6-10.8 numbers |
 | Robustness | NaN / Inf input; FTZ restored | recovers within a block; MXCSR unchanged |
 | Real time | global `operator new` counter during processing, parameter changes, switches, profile changes | 0 allocations |
@@ -1302,7 +1329,7 @@ the logo"). Steinberg's plug-in SDK (v3.8.1, MIT since 3.8) in `third_party/vst3
 - **Processor and controller in one object** (the SDK's single-component effect): the window reads the deck's
   meter and tap rings directly (`DeckMonitor`, `src/core/monitor.*`, shared with the program). Such a plug-in
   cannot be split over two computers by a host; DJ software does not do that.
-- **Parameters**: the 83 chain values (72 until the noise reduction, 2026-10-29), each with the program's slider positions as its host steps
+- **Parameters**: the 91 chain values (85 until the EQ's three bells of 5 - 7 bands, 2026-12-04 - new ids from their new keys; 72 until the noise reduction, 2026-10-29), each with the program's slider positions as its host steps
   (`paramPositions` / `paramValueAt` / `paramPositionOf` in `params.*`: the same log scale for times and
   frequencies, "auto" / "off" at the left end), grouped by stage (14 units). Ids are a hash of the ini key (`pluginids.h`), so
   values can be added or reordered without breaking a host's project. Four more: the preset list and the colour list
@@ -1448,7 +1475,7 @@ the logo"). Steinberg's plug-in SDK (v3.8.1, MIT since 3.8) in `third_party/vst3
   (`restartreplace`), never by closing that software.
 - **Tests**: `plugin_test` loads the built bundle like a host (the SDK's hosting classes) - bit-exact against a
   `DeckProcessor` with the same values for 8 s at block sizes 512 / 333 / 1024 / 64 / 1 with a target change
-  half-way; a state stored and loaded into a new instance (83 of 83 values, bit-exact output); Bypass = the input
+  half-way; a state stored and loaded into a new instance (91 of 91 values, bit-exact output); Bypass = the input
   delayed by the look-ahead, bit-exact; the latency at 1.5 and 3.0 ms. The SDK's validator: 47 tests, and 537 in
   its extended mode, all passed. The window was driven in the SDK's editor host (no audio): preset, Bypass, a slider;
   the two Edit buttons and a click on the meter's density row open the preset window (on its Density tab) and the

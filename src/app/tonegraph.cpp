@@ -3,6 +3,7 @@
 
 #include "colour.h"
 #include "graphgdi.h"
+#include "spectrumdraw.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -14,11 +15,8 @@ using namespace graph;
 namespace {
 
 const double kLoHz = 20.0, kHiHz = 20000.0, kRangeDb = 15.0, kSpecRangeDb = 60.0, kFs = 48000.0;
-const Param kFreq[4] = {pToneBassFreq, pToneLowMidFreq, pTonePresenceFreq, pToneTrebleFreq};
-const Param kGain[4] = {pToneBass, pToneLowMid, pTonePresence, pToneTreble};
-const wchar_t* const kName[4] = {L"Bass", L"Low-mid", L"Presence", L"Treble"};
-// the spectrum window's colours (spectrumdraw.cpp): each section's own, the contour grey, the curve yellow
-const COLORREF kNode[4] = {RGB(120, 175, 255), RGB(205, 150, 255), RGB(255, 190, 110), RGB(130, 230, 160)};
+constexpr int kPoints = kTonePoints;
+// the spectrum window's names and colours (spectrumdraw.cpp): each point's own, the contour grey, the curve yellow
 const COLORREF kContour = RGB(150, 155, 162), kCurve = RGB(250, 220, 90);
 
 std::wstring hzText(double hz) { return hz >= 1000.0 ? number(hz / 1000.0, 1, L" kHz") : number(hz, 0, L" Hz"); }
@@ -26,63 +24,86 @@ std::wstring hzText(double hz) { return hz >= 1000.0 ? number(hz / 1000.0, 1, L"
 } // namespace
 
 bool ToneGraphs::owns(int param) const {
-    for (int s = 0; s < 4; ++s)
-        if (param == kFreq[s] || param == kGain[s]) return true;
+    for (int n = 0; n < kPoints; ++n)
+        if (param == kTonePointFreq[n] || param == kTonePointGain[n]) return true;
     return false;
 }
 
 int ToneGraphs::markParam(int mark) const {
-    if (mark >= 0 && mark < 8) return kFreq[mark % 4];
-    return mark >= 8 && mark < 12 ? kGain[mark - 8] : -1;
+    if (mark >= 0 && mark < 2 * kPoints) return kTonePointFreq[mark % kPoints];
+    return mark >= 2 * kPoints && mark < 3 * kPoints ? kTonePointGain[mark - 2 * kPoints] : -1;
 }
 
-int ToneGraphs::markParam2(int mark) const { return mark >= 0 && mark < 4 ? kGain[mark] : -1; }
+int ToneGraphs::markParam2(int mark) const { return mark >= 0 && mark < kPoints ? kTonePointGain[mark] : -1; }
 
 int ToneGraphs::partner(int param) const {
-    for (int s = 0; s < 4; ++s) {
-        if (param == kGain[s]) return kFreq[s];
-        if (param == kFreq[s]) return kGain[s];
+    for (int n = 0; n < kPoints; ++n) {
+        if (param == kTonePointGain[n]) return kTonePointFreq[n];
+        if (param == kTonePointFreq[n]) return kTonePointGain[n];
     }
     return -1;
 }
 
+// Every point measured once (the font); layout picks those in use for the deck's band count.
 void ToneGraphs::measure(HDC dc) {
-    static const wchar_t* const kWidest[4] = {L"+12.0 dB  250 Hz", L"+12.0 dB  1000 Hz", L"+12.0 dB  6.0 kHz",
-                                              L"+12.0 dB  16.0 kHz"};
-    legend_.count = 4;
-    for (int j = 0; j < 4; ++j) {
-        legend_.param[j] = kGain[j];
-        legend_.name[j] = kName[j];
-        legend_.widest[j] = kWidest[j];
+    static const wchar_t* const kWidest[kPoints] = {L"+12.0 dB  250 Hz",  L"+12.0 dB  500 Hz",  L"+12.0 dB  1000 Hz",
+                                                    L"+12.0 dB  2.5 kHz", L"+12.0 dB  6.0 kHz", L"+12.0 dB  12.0 kHz",
+                                                    L"+12.0 dB  16.0 kHz"};
+    all_.count = kPoints;
+    for (int n = 0; n < kPoints; ++n) {
+        all_.param[n] = kTonePointGain[n];
+        all_.name[n] = spectrum::nodeName(n);
+        all_.widest[n] = kWidest[n];
     }
-    measureLegend(dc, legend_);
+    measureLegend(dc, all_);
     titleW_ = textWidth(dc, L"Tone");
 }
 
-// One panel: the legend of the four points in its header, the curve under it.
+// One panel: the legend of the points in use in its header, the curve under it.
 void ToneGraphs::layout(int w, int h) {
     const int pad = px(5);
     panel_ = {pad, pad, w - pad, h - pad};
+    legend_.count = 0;
+    for (int n = 0; n < kPoints; ++n) {
+        if (!tonePointOn(values_, n)) continue;
+        const int j = legend_.count++;
+        legend_.param[j] = all_.param[n];
+        legend_.name[j] = all_.name[n];
+        legend_.widest[j] = all_.widest[n];
+        legend_.nameW[j] = all_.nameW[n];
+        legend_.valueW[j] = all_.valueW[n];
+        pointOf_[j] = n;
+    }
     layoutLegend(legend_, panel_, titleW_, 0);
 }
 
+// Always a tool per point for its name and its reset icon, in the points' order: a point out of use has an empty
+// rectangle (the tooltip control keeps its tools by number).
 void ToneGraphs::fillTips(std::vector<Tip>& out) {
     static const wchar_t* const kCurveTip =
         L"The EQ's tone: four sections - the bass shelf, the low-mid bell, the presence bell and the treble shelf - "
-        L"each a thin line in its colour, together the thick yellow line (with the contour when that is on, grey). "
-        L"Behind: the deck's spectrum, grey going in, the line coming out. Dashed: the curve with the auto tone's "
-        L"corrections of this moment.\n\nDrag a point: left or right moves its frequency, up or down its gain. Or "
-        L"drag one of its dashed lines: the upright one anywhere along it for the frequency alone, the level one for "
-        L"the gain alone. Each point's name carries its gain and frequency. The mouse wheel over a point, its level "
-        L"line or its name in the legend steps its gain by 0.5 dB, over its upright line its frequency. The arrow "
-        L"behind a value in the legend sets the point back - its gain and its frequency.";
+        L"and one more bell for each band of the loudness preset's MB Compressor over four (5 bands: the mid, 6: the "
+        L"low too, 7: the high too); each a thin line in its colour, together the thick yellow line (with the contour "
+        L"when that is on, grey). A bell the band count leaves out keeps its values and is silent. Behind: the deck's "
+        L"spectrum, grey going in, the line coming out. Dashed: the curve with the auto tone's corrections of this "
+        L"moment.\n\nDrag a point: left or right moves its frequency, up or down its gain. Or drag one of its dashed "
+        L"lines: the upright one anywhere along it for the frequency alone, the level one for the gain alone. Each "
+        L"point's name carries its gain and frequency. The mouse wheel over a point, its level line or its name in the "
+        L"legend steps its gain by 0.5 dB, over its upright line its frequency. The arrow behind a value in the "
+        L"legend sets the point back - its gain and its frequency.";
     legendTips(legend_, panel_, kCurveTip, out);
-    for (int j = 0; j < legend_.count; ++j) out.push_back({legend_.item[j], nullptr, legend_.param[j], -1});
-    for (const Icon& icon : icons_) out.push_back({icon.rect, nullptr, -1, icon.param});
+    RECT item[kPoints] = {}, icon[kPoints] = {};
+    for (int j = 0; j < legend_.count; ++j) item[pointOf_[j]] = legend_.item[j];
+    for (const Icon& i : icons_)
+        for (int n = 0; n < kPoints; ++n)
+            if (i.param == kTonePointGain[n]) icon[n] = i.rect;
+    for (int n = 0; n < kPoints; ++n) out.push_back({item[n], nullptr, kTonePointGain[n], -1});
+    for (int n = 0; n < kPoints; ++n) out.push_back({icon[n], nullptr, -1, kTonePointGain[n]});
 }
 
-std::wstring ToneGraphs::valueText(int j) const {
-    return number(values_[kGain[j]], 1, L" dB", true) + L"  " + hzText(values_[kFreq[j]]);
+std::wstring ToneGraphs::valueText(int n) const {
+    return number(values_[static_cast<size_t>(kTonePointGain[n])], 1, L" dB", true) + L"  " +
+           hzText(values_[static_cast<size_t>(kTonePointFreq[n])]);
 }
 
 void ToneGraphs::renderStill(HDC dc, int w, int h) {
@@ -108,8 +129,8 @@ void ToneGraphs::renderStill(HDC dc, int w, int h) {
     for (int j = 0; j < legend_.count; ++j) {
         const RECT& item = legend_.item[j];
         const int y = static_cast<int>(item.top + (item.bottom - item.top - th) / 2.0 + 0.5);
-        all.push_back({static_cast<int>(item.left), y, legend_.name[j], kNode[j], TA_LEFT});
-        all.push_back({static_cast<int>(item.right) - px(2), y, valueText(j), kOrange, TA_RIGHT});
+        all.push_back({static_cast<int>(item.left), y, legend_.name[j], spectrum::nodeColour(pointOf_[j]), TA_LEFT});
+        all.push_back({static_cast<int>(item.right) - px(2), y, valueText(pointOf_[j]), kOrange, TA_RIGHT});
     }
     // the scales: dB at the left, Hz under the plot
     for (double db : {-12.0, -6.0, 0.0, 6.0, 12.0})
@@ -138,10 +159,11 @@ void ToneGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
     const double sub = values_[pSubAmount];
     if (sub > 0.0) { // an octave under the bass, as the spectrum window shows it
         const double xa = q.X(std::max(kLoHz, values_[pSubFreq] / 2.0)), xb = q.X(values_[pSubFreq]);
-        SolidBrush fill(col(kNode[0], static_cast<int>(60 + 120 * sub / 100.0)));
+        SolidBrush fill(col(spectrum::nodeColour(0), static_cast<int>(60 + 120 * sub / 100.0)));
         g.FillRectangle(&fill, static_cast<REAL>(xa), static_cast<REAL>(q.Y(0) - px(6)), static_cast<REAL>(xb - xa),
                         static_cast<REAL>(px(6)));
-        layerNames_.push_back({static_cast<int>((xa + xb) / 2), static_cast<int>(q.Y(0)) - px(6) - th, L"sub", kNode[0], TA_CENTER});
+        layerNames_.push_back({static_cast<int>((xa + xb) / 2), static_cast<int>(q.Y(0)) - px(6) - th, L"sub",
+                               spectrum::nodeColour(0), TA_CENTER});
     }
     const int n = std::max(96, static_cast<int>(q.r - q.l) / 3);
     std::vector<PointF> total, section[ColourConfig::kSections];
@@ -158,9 +180,12 @@ void ToneGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
     g.SetClip(RectF(static_cast<REAL>(q.l - 1), static_cast<REAL>(q.t - 1), static_cast<REAL>(q.r - q.l + 2),
                     static_cast<REAL>(q.b - q.t + 2)));
     for (int s = 0; s < ColourConfig::kSections; ++s) {
-        const double gain = s < 4 ? values_[kGain[s]] : values_[pLoudness];
+        const int p = tonePointOfSection(s); // -1: the loudness contour's
+        const double gain = p < 0                     ? values_[pLoudness]
+                            : tonePointOn(values_, p) ? values_[static_cast<size_t>(kTonePointGain[p])]
+                                                      : 0.0;
         if (gain == 0.0) continue;
-        Pen one(col(s < 4 ? kNode[s] : kContour, 200), 1.2f * lw);
+        Pen one(col(p >= 0 ? spectrum::nodeColour(p) : kContour, 200), 1.2f * lw);
         g.DrawLines(&one, section[s].data(), static_cast<INT>(section[s].size()));
     }
     Pen curve(col(kCurve), 3.0f * lw);
@@ -168,14 +193,18 @@ void ToneGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
     g.DrawLines(&curve, total.data(), static_cast<INT>(total.size()));
     g.ResetClip();
     // Each point's name with its gain and frequency (client, 2026-11-14: "add the values"), over the point - under
-    // it where the plot's top is in the way, or the name of the point before it; kept inside the plot.
+    // it where the plot's top is in the way, or the name of the point before it; kept inside the plot. Only the
+    // points in use for the band count.
     const double mr = px(55) / 10.0;
-    double x[4], y[4];
+    bool on[kPoints] = {};
+    double x[kPoints] = {}, y[kPoints] = {};
     std::vector<RECT> names;
-    for (int s = 0; s < 4; ++s) {
-        x[s] = q.X(values_[kFreq[s]]);
-        y[s] = q.Y(values_[kGain[s]]);
-        const std::wstring text = std::wstring(kName[s]) + L" " + valueText(s);
+    for (int s = 0; s < kPoints; ++s) {
+        on[s] = tonePointOn(values_, s);
+        if (!on[s]) continue;
+        x[s] = q.X(values_[static_cast<size_t>(kTonePointFreq[s])]);
+        y[s] = q.Y(values_[static_cast<size_t>(kTonePointGain[s])]);
+        const std::wstring text = std::wstring(spectrum::nodeName(s)) + L" " + valueText(s);
         const int tw = textWidth(text);
         auto place = [&](bool under) {
             const double top = under ? y[s] + mr + px(3) : y[s] - mr - th - px(3);
@@ -189,35 +218,43 @@ void ToneGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
             r = place(under);
         }
         names.push_back(r);
-        layerNames_.push_back({static_cast<int>(r.left), static_cast<int>(r.top), text, kNode[s], TA_LEFT});
+        layerNames_.push_back({static_cast<int>(r.left), static_cast<int>(r.top), text, spectrum::nodeColour(s), TA_LEFT});
     }
     // Through each point the lines it is dragged by (client, the same day: "add horizontal and vertical drag lines"):
     // upright over the whole height - its frequency -, level over at most half the way to the nearest other point -
-    // its gain; dashed in its colour, giving way to the names.
-    for (int s = 0; s < 4; ++s) {
+    // its gain; dashed in its colour, giving way to the names. A point out of use has none (and no line to take).
+    for (int s = 0; s < kPoints; ++s) {
+        if (!on[s]) {
+            lineX_[s] = lineY_[s] = -1e9;
+            lineL_[s] = 1.0;
+            lineR_[s] = 0.0;
+            continue;
+        }
         double half = px(90);
-        for (int o = 0; o < 4; ++o)
-            if (o != s) half = std::min(half, std::fabs(x[o] - x[s]) / 2.0);
+        for (int o = 0; o < kPoints; ++o)
+            if (o != s && on[o]) half = std::min(half, std::fabs(x[o] - x[s]) / 2.0);
         half = std::max(half, static_cast<double>(px(18)));
         lineX_[s] = row(x[s]);
         lineY_[s] = row(y[s]);
         lineL_[s] = std::max(q.l, x[s] - half);
         lineR_[s] = std::min(q.r, x[s] + half);
-        Pen dash(col(kNode[s], 170), lw);
+        Pen dash(col(spectrum::nodeColour(s), 170), lw);
         dash.SetDashStyle(DashStyleDash);
         lineAround(g, dash, true, lineX_[s], q.t, q.b, names);
         lineAround(g, dash, false, lineY_[s], lineL_[s], lineR_[s], names);
     }
     // the points: in their own colours, a ring of the panel's colour around them
-    for (int s = 0; s < 4; ++s) {
-        SolidBrush ring(col(kPanel)), fill(col(kNode[s]));
+    for (int s = 0; s < kPoints; ++s) {
+        mark_[static_cast<size_t>(s)] = {-10000, -10000};
+        if (!on[s]) continue;
+        SolidBrush ring(col(kPanel)), fill(col(spectrum::nodeColour(s)));
         g.FillEllipse(&ring, static_cast<REAL>(x[s] - mr - 2 * lw), static_cast<REAL>(y[s] - mr - 2 * lw),
                       static_cast<REAL>(2 * (mr + 2 * lw)), static_cast<REAL>(2 * (mr + 2 * lw)));
         g.FillEllipse(&fill, static_cast<REAL>(x[s] - mr), static_cast<REAL>(y[s] - mr), static_cast<REAL>(2 * mr),
                       static_cast<REAL>(2 * mr));
         mark_[static_cast<size_t>(s)] = {static_cast<LONG>(x[s] + 0.5), static_cast<LONG>(y[s] + 0.5)};
     }
-    for (size_t m = 4; m < mark_.size(); ++m) mark_[m] = {-10000, -10000}; // the lines are taken by lineAt
+    for (size_t m = kPoints; m < mark_.size(); ++m) mark_[m] = {-10000, -10000}; // the lines are taken by lineAt
 }
 
 // An upright line is taken anywhere along it (the frequency), a level line anywhere along it (the gain) - the
@@ -228,20 +265,20 @@ int ToneGraphs::lineAt(POINT p) const {
     const double reach = px(5);
     int best = -1;
     double bestD = reach + 1;
-    for (int s = 0; s < 4; ++s) {
+    for (int s = 0; s < kPoints; ++s) {
         const double d = std::fabs(p.x - lineX_[s]);
         if (d < bestD) {
             bestD = d;
-            best = 4 + s;
+            best = kPoints + s;
         }
     }
     if (best >= 0) return best;
-    for (int s = 0; s < 4; ++s) {
+    for (int s = 0; s < kPoints; ++s) {
         if (p.x < lineL_[s] || p.x > lineR_[s]) continue;
         const double d = std::fabs(p.y - lineY_[s]);
         if (d < bestD) {
             bestD = d;
-            best = 8 + s;
+            best = 2 * kPoints + s;
         }
     }
     return best;
@@ -277,7 +314,7 @@ void ToneGraphs::paintLive(HDC dc) {
     blendLayer(dc, RECT{static_cast<LONG>(q.l) - px(12), static_cast<LONG>(q.t) - px(12) - textH_,
                         static_cast<LONG>(q.r) + px(12), static_cast<LONG>(q.b) + px(12)});
     bool moves = false;
-    double autoDb[4] = {};
+    double autoDb[4] = {}; // the auto tone corrects the four sections of every band count
     for (int s = 0; s < 4 && m && playing; ++s) {
         autoDb[s] = m->autoToneDb[s];
         moves = moves || std::fabs(autoDb[s]) > 0.05;
@@ -297,13 +334,14 @@ void ToneGraphs::paintLive(HDC dc) {
 }
 
 bool ToneGraphs::dragValue(int mark, POINT p, double& v) const {
-    if (mark < 0 || mark >= 12) return false;
-    v = mark < 8 ? plot_.fromX(p.x) : plot_.fromY(p.y); // a point or an upright line: the frequency; a level line: the gain
+    if (mark < 0 || mark >= 3 * kPoints) return false;
+    // a point or an upright line: the frequency; a level line: the gain
+    v = mark < 2 * kPoints ? plot_.fromX(p.x) : plot_.fromY(p.y);
     return true;
 }
 
 bool ToneGraphs::dragValue2(int mark, POINT p, double& v) const {
-    if (mark < 0 || mark >= 4) return false;
+    if (mark < 0 || mark >= kPoints) return false;
     v = plot_.fromY(p.y);
     return true;
 }
@@ -312,13 +350,13 @@ bool ToneGraphs::dragValue2(int mark, POINT p, double& v) const {
 // icon); over its upright line, its frequency.
 int ToneGraphs::wheelParam(POINT p) const {
     for (int j = 0; j < legend_.count; ++j)
-        if (PtInRect(&legend_.item[j], p)) return kGain[j];
+        if (PtInRect(&legend_.item[j], p)) return legend_.param[j];
     for (const Icon& icon : icons_)
         if (PtInRect(&icon.rect, p)) return icon.param;
     const long reach = px(12);
-    for (int s = 0; s < 4; ++s) {
+    for (int s = 0; s < kPoints; ++s) {
         const long dx = p.x - mark_[static_cast<size_t>(s)].x, dy = p.y - mark_[static_cast<size_t>(s)].y;
-        if (dx * dx + dy * dy <= reach * reach) return kGain[s];
+        if (dx * dx + dy * dy <= reach * reach) return kTonePointGain[s];
     }
     const int line = lineAt(p);
     return line >= 0 ? markParam(line) : -1;

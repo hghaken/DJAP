@@ -233,8 +233,8 @@ int presets(const Settings& s, const fs::path& ini, bool iniFound) {
                     comp, bands, clip, v[pLimCeiling], used.c_str());
     }
     std::printf("\n  target LUFS, compressor threshold LU re target / ratio, clipper drive dB, limiter ceiling dBTP\n\n");
-    std::printf("  %-24s %-8s %6s %8s %9s %7s %6s %5s %9s  %s\n", "EQ", "kind", "bass", "low-mid", "presence",
-                "treble", "auto", "sub", "contour", "used by");
+    std::printf("  %-24s %-8s %6s %6s %8s %6s %9s %6s %7s %6s %5s %9s  %s\n", "EQ", "kind", "bass", "low", "low-mid",
+                "mid", "presence", "high", "treble", "auto", "sub", "contour", "used by");
     for (const Preset& p : s.colours) {
         const PresetValues& v = p.values;
         std::string kind = "own";
@@ -247,11 +247,13 @@ int presets(const Settings& s, const fs::path& ini, bool iniFound) {
         std::string used;
         if (s.deck[0].colour == p.name) used = "deck A";
         if (s.deck[1].colour == p.name) used += used.empty() ? "deck B" : ", deck B";
-        std::printf("  %s %-8s %+6.1f %+8.1f %+9.1f %+7.1f %5.0f%% %4.0f%% %8.0f%%  %s\n", padded(p.name, 24).c_str(),
-                    kind.c_str(), v[pToneBass], v[pToneLowMid], v[pTonePresence], v[pToneTreble], v[pAutoAmount],
-                    v[pSubAmount], v[pLoudness], used.c_str());
+        std::printf("  %s %-8s %+6.1f %+6.1f %+8.1f %+6.1f %+9.1f %+6.1f %+7.1f %5.0f%% %4.0f%% %8.0f%%  %s\n",
+                    padded(p.name, 24).c_str(), kind.c_str(), v[pToneBass], v[pToneLow], v[pToneLowMid], v[pToneMid],
+                    v[pTonePresence], v[pToneHigh], v[pToneTreble], v[pAutoAmount], v[pSubAmount], v[pLoudness],
+                    used.c_str());
     }
-    std::printf("\n  tone in dB; auto tone, sub bass and loudness in %%\n");
+    std::printf("\n  tone in dB (mid, low and high in use with 5, 6 and 7 MB Compressor bands in the loudness preset); "
+                "auto tone, sub bass and loudness in %%\n");
     return 0;
 }
 
