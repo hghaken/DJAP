@@ -856,7 +856,11 @@ back with the splits it was saved with, as the row's button did.
 The MB strip's four panels: **Bands** - the deck's input spectrum behind (its own scale), a frequency axis 20 Hz ..
 20 kHz and a gain axis -18 .. +18 dB; the splits are upright dashed lines with a mark at the top (left / right; the
 window's rule keeps them in order and 1.25x apart and the strip takes the pushed neighbours back while dragging -
-`setValues` no longer waits for the drag to end), each band's fixed gain an orange line with a mark (up / down), and
+`setValues` no longer waits for the drag to end) with its frequency beside the mark - right of the line, else left
+of it, between the neighbouring marks and off the other texts; where it does not fit there (splits close together,
+a narrow window: client, 2026-12-04, "the labels lie over each other") a line lower, under the marks, where it may
+cross a neighbour's line but no text, or lower again - three lines, each as high as a reset icon, so a moved split's
+text keeps its icon), each band's fixed gain an orange line with a mark (up / down), and
 the band's gain at this moment a thick line with the stretch between the two filled (the stage's dynamic part from
 the meters: turned down orange, lifted teal). The number of bands: "Bands 5 - +" in the panel's header (steppers;
 the wheel over it). The still lines lie over the moving spectrum: the layer again. **Curve per band** - the stage's

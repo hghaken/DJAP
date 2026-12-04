@@ -350,8 +350,22 @@ void MbGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
     HGDIOBJ oldFont = dc ? SelectObject(dc, font_) : nullptr;
     auto width = [&](const std::wstring& s) { return dc ? textWidth(dc, s.c_str()) : static_cast<int>(s.size()) * px(7); };
     const int iconW = px(18);
-    // the splits: a mark at the top of the line, the frequency beside it - right of the line, or left of it when
-    // the band there is the wider one
+    // the splits: a mark at the top of the line, the frequency beside it, right of the line or else left of it. On
+    // the marks' line a text stays between the neighbouring marks and off the other texts (two splits close
+    // together put the left one's text right of it and the right one's left of it, in the same band - client,
+    // 2026-12-04: "the labels lie over each other"); where it does not fit there it goes a line lower, under the
+    // marks, where it may cross a neighbour's dashed line but no other text, or a line lower again. A moved split's
+    // text carries its reset icon, so it must find a place: only a text that fits on none of the lines is left out.
+    const int rowStep = std::max(th + px(2), px(21)); // a reset icon (18) is taller than the text
+    constexpr int kLines = 3;
+    std::vector<std::pair<int, int>> taken[kLines]; // the texts placed on each line: left, right
+    int linesUsed = 1;
+    auto fits = [&](int line, int l, int r) {
+        if (l < q.l + px(2) || r > q.r - px(2)) return false;
+        for (const auto& [a, b] : taken[line])
+            if (l < b + px(4) && r > a - px(4)) return false;
+        return true;
+    };
     for (int k = 0; k + 1 < n; ++k) {
         const int param = pDensSplit1 + k;
         const double x = edge(k + 1);
@@ -359,13 +373,28 @@ void MbGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
         const std::wstring s = hzText(split(k));
         const int need = width(s) + (lit(param) ? iconW + px(2) : 0);
         const double roomRight = edge(k + 2) - x - px(14), roomLeft = x - edge(k) - px(14);
-        if (need > std::max(roomRight, roomLeft)) continue;
-        const bool right = roomRight >= need;
-        const int tx = static_cast<int>(right ? x + px(8) : x - px(8) - need);
-        bandNames_.push_back({tx, static_cast<int>(q.t) + px(1), s, kOrange, TA_LEFT});
+        const int atRight = static_cast<int>(x + px(8)), atLeft = static_cast<int>(x - px(8) - need);
+        int tx = 0, line = -1;
+        auto tryAt = [&](int ln, int at, bool room) {
+            if (line < 0 && room && fits(ln, at, at + need)) {
+                tx = at;
+                line = ln;
+            }
+        };
+        tryAt(0, atRight, roomRight >= need);
+        tryAt(0, atLeft, roomLeft >= need);
+        for (int ln = 1; ln < kLines; ++ln) {
+            tryAt(ln, atRight, true);
+            tryAt(ln, atLeft, true);
+        }
+        if (line < 0) continue; // no place on any line
+        linesUsed = std::max(linesUsed, line + 1);
+        taken[line].push_back({tx, tx + need});
+        const int ty = static_cast<int>(q.t) + px(1) + line * rowStep;
+        bandNames_.push_back({tx, ty, s, kOrange, TA_LEFT});
         if (lit(param)) {
             const int ix = tx + width(s) + px(2);
-            moreIcons_.push_back({RECT{ix, static_cast<LONG>(q.t) - px(1), ix + iconW, static_cast<LONG>(q.t) - px(1) + px(18)}, param});
+            moreIcons_.push_back({RECT{ix, ty - px(2), ix + iconW, ty - px(2) + px(18)}, param});
         }
     }
     // the bands: the number at the bottom, a mark on the fixed gain's line and - when it is not 0, or differs from
@@ -380,7 +409,7 @@ void MbGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
         const std::wstring s = number(gain, 1, L" dB", true);
         const int tw = width(s), need = tw + (lit(param) ? iconW + px(2) : 0);
         if (need > x1 - x0 - px(8)) continue;
-        const int ty = static_cast<int>(y - th - px(8) < q.t + th + px(6) ? y + px(8) : y - th - px(8));
+        const int ty = static_cast<int>(y - th - px(8) < q.t + linesUsed * rowStep + px(4) ? y + px(8) : y - th - px(8));
         const int tx = static_cast<int>(xc - need / 2.0);
         bandNames_.push_back({tx, ty, s, kOrange, TA_LEFT});
         if (lit(param)) {
