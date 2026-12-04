@@ -784,6 +784,8 @@ void SpectrumWindow::paint(HDC target) {
     SetTextAlign(dc, TA_LEFT | TA_TOP);
     TextOutW(dc, m, H - hintH, hint.c_str(), static_cast<int>(hint.size()));
 
+    // the deck bypassed: its graph grey (client, 2026-12-04: "in bypass everything grey"); the points still drag
+    if (!source_.processing(deck_)) theme::greyOut(dc, rc);
     BitBlt(target, 0, 0, W, H, dc, 0, 0, SRCCOPY);
     SelectObject(dc, oldFont);
     SelectObject(dc, oldBmp);

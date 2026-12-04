@@ -65,10 +65,15 @@ deck output
 
 Stereo-linked gains everywhere; every stage switchable with a 20 ms ramp; master bypass = the input delayed by the
 same look-ahead, bit-exact. The chain runs on while bypassed (the 20 ms crossfade back needs it, and the leveller and
-the compressors stay where the music needs them, so that switching back is seamless); the analysis window draws that
-unheard processing grey (client, 2026-12-03: "with Bypass On I still see changes in the graphs - is that right?" -
-asked whether to grey it: yes): the chain's steps, the compressor's curve, and the gain history's points with
-`DeckAnalysis::Point::bypassed` (`mfBypassed`); input, output, loudness, scope and stereo stay in colour.
+the compressors stay where the music needs them, so that switching back is seamless). The graphs show that unheard
+processing grey (client, 2026-12-03: "with Bypass On I still see changes in the graphs - is that right?" - asked
+whether to grey it: yes; 0.1.430 greyed the chain's steps, the compressor's curve and the gain history's bypassed
+points; 2026-12-04: "in bypass everything grey"): while a deck is bypassed its whole analysis row, every graph tab of
+the loudness and EQ windows and the spectrum window's graph are turned grey on the finished picture
+(`theme::greyOut`: each pixel's luminance, 7/8); afterwards the analysis window's loudness and gain histories keep
+the bypassed points grey (`DeckAnalysis::Point::bypassed`, from `mfBypassed`; `kUnheard`). The main window's meter
+panel keeps its LED bars in colour (the deck's level, a clip, while playing); its stage rows and faders were already
+grey while bypassed.
 
 **Changes while playing never click** (measured by `deck_test`, every parameter on a tone in the stage's own band):
 gains, make-up (the automatic make-up moves with threshold, ratio and knee), width, bass width, bass amount and

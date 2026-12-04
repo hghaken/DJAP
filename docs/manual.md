@@ -373,7 +373,8 @@ that still shows every meter row and a readable spectrum.
 - **Analysis** opens the analysis window (8.1).
 - **Bypass Off / Bypass On.** Green "Bypass Off": the deck is processed. Red "Bypass On": the deck's input goes out
   unchanged, delayed by the look-ahead. The processing runs on unheard, so that switching back is seamless - the
-  leveller and the compressors are already where the music needs them; the analysis window draws it grey (8.1). A
+  leveller and the compressors are already where the music needs them. The deck's graphs turn grey meanwhile: the
+  analysis window (8.1), the graphs of the loudness and EQ windows (6.2) and the spectrum window (8.2). A
   click switches it; saved per deck.
 - **Sound** and its **Edit...** button: the deck's sound - a loudness preset (the loudness and dynamics, chapter 6)
   with an EQ (the tone, chapter 7) under one name - and the Sound window (4.6). Beside the button the sound's two
@@ -655,6 +656,9 @@ largest tab and all texts in full (a narrower window is taller, because its text
 Every change is heard at once; a dragged slider is saved when it is let go. Values outside the range are limited to
 it; text that is not a value gives a warning. Times and frequencies that span a wide range move on a logarithmic
 scale.
+
+While the deck is bypassed the tabs' graphs are grey: the stage runs on unheard (4.3, Bypass). Their marks and lines
+still drag, so a value can be set before Bypass goes off again. The EQ window's graphs do the same.
 
 ### 6.3 All values of a loudness preset
 
@@ -1123,10 +1127,8 @@ one above the other, so the histories and the scope get the width):
 The history is cleared at every start of the audio.
 
 **While a deck is bypassed** its output is its input, unchanged, but the processing runs on unheard, so that switching
-Bypass off again is seamless. The window shows that processing grey: the steps of the signal chain (their lamps stay
-dark), the compressor's curve ("bypassed") and, in the gain history, the moments the deck was bypassed. What is
-measured stays in colour: *Input* and *Output*, the loudness history, the scope and the stereo panel - what comes in
-and what goes out, which is the same while bypassed.
+Bypass off again is seamless. The deck's whole row is grey then. When Bypass goes off again, the row has its colours
+back, and the loudness and gain histories keep the moments the deck was bypassed grey.
 
 **The scope**
 
@@ -1164,7 +1166,8 @@ peak); the meters show the true peak, which can be a little higher between the s
 
 ![The spectrum window](images/spectrum.jpg)
 
-Click the **spectrum** in a deck's meter panel (in the plug-in too, 9.2). The big graph shows, for one deck:
+Click the **spectrum** in a deck's meter panel (in the plug-in too, 9.2). The big graph shows, for one deck (grey
+while the deck is bypassed; its points still drag):
 
 - The **spectrum** of the input (orange) and the output (turquoise), with its dB scale on the left. It reaches down
   to -96 dB; what is quieter is not drawn, so where a song has (almost) no highs the line drops out at the bottom.

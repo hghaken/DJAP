@@ -61,5 +61,9 @@ bool isChecked(HWND button);
 // The Bypass button (client, 2026-10-29): "Bypass Off" on green while the deck processes, "Bypass On" on red while
 // it is bypassed; isChecked() is true while bypassed.
 void setBypass(HWND button, bool bypassed);
+// Turns the rectangle r of dc grey - each pixel its luminance, a little dimmed: what a window shows of a bypassed
+// deck (client, 2026-12-04: "in bypass everything grey" - the processing runs on unheard, its output is the input).
+// Call it on the finished picture, before it goes to the screen.
+void greyOut(HDC dc, const RECT& r);
 
 } // namespace ap::theme

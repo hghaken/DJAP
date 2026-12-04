@@ -2,6 +2,7 @@
 #include "graphstrip.h"
 
 #include "graphgdi.h"
+#include "theme.h"
 
 #include <cmath>
 #include <cwchar>
@@ -547,6 +548,9 @@ void GraphStrip::paint(HDC target) {
     SelectObject(from, oldFrom);
     paintLive(dc);
     drawControls(dc);
+    // the deck bypassed: the whole strip grey - what it shows runs on unheard (client, 2026-12-04: "in bypass
+    // everything grey"); its marks still drag
+    if (source_ && !source_->processing(deck_)) theme::greyOut(dc, rc);
     BitBlt(target, 0, 0, w, h, dc, 0, 0, SRCCOPY);
     SelectObject(dc, oldFont);
     SelectObject(dc, oldBmp);

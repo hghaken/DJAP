@@ -555,6 +555,39 @@ void setChecked(HWND button, bool on) {
 
 bool isChecked(HWND button) { return GetPropW(button, kChecked) != nullptr; }
 
+void greyOut(HDC dc, const RECT& r) {
+    const int w = r.right - r.left, h = r.bottom - r.top;
+    if (w <= 0 || h <= 0) return;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader;
+    bi.bmiHeader.biWidth = w;
+    bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib || !bits) {
+        if (dib) DeleteObject(dib);
+        return;
+    }
+    HDC mem = CreateCompatibleDC(dc);
+    HGDIOBJ old = SelectObject(mem, dib);
+    BitBlt(mem, 0, 0, w, h, dc, r.left, r.top, SRCCOPY);
+    GdiFlush();
+    uint32_t* p = static_cast<uint32_t*>(bits);
+    for (size_t i = 0, n = static_cast<size_t>(w) * static_cast<size_t>(h); i < n; ++i) {
+        const uint32_t c = p[i];
+        const uint32_t y = ((c >> 16 & 0xFF) * 77 + (c >> 8 & 0xFF) * 150 + (c & 0xFF) * 29) >> 8; // luminance
+        const uint32_t v = y * 7 / 8;
+        p[i] = (c & 0xFF000000u) | v << 16 | v << 8 | v;
+    }
+    BitBlt(dc, r.left, r.top, w, h, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+    DeleteObject(dib);
+}
+
 void setBypass(HWND button, bool bypassed) {
     if (!button) return;
     if (!GetPropW(button, kBypass)) {

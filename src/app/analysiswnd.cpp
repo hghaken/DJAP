@@ -3,6 +3,7 @@
 
 #include "placement.h"
 #include "resource.h"
+#include "theme.h"
 #include "stages.h"
 #include "colour.h"
 #include "deck.h"
@@ -574,10 +575,9 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
         const COLORREF colors[2][4] = {{kOrange, kTeal, 0, 0}, {kBlue, kTeal, kPurple, kPink}};
         for (int k = 0; k < lines; ++k) {
             // one pixel: 600 points of 100 ms in a few hundred pixels - a thicker line ran together into a band
-            // (client, 2026-10-27: "thinner, no thick mush"). The gains of the moments the deck was bypassed are
-            // drawn grey (they were not heard); the loudness lines are what came in and what went out, always
+            // (client, 2026-10-27: "thinner, no thick mush"). The moments the deck was bypassed are drawn grey, the
+            // gains (not heard) and the loudness alike (client, 2026-12-04: "in bypass everything grey")
             for (const bool unheard : {false, true}) {
-                if (unheard && which == 0) continue;
                 Trace tr{dc, unheard ? kUnheard : colors[which][k], 1, {}};
                 for (int i = 0; i < DeckAnalysis::kHistory; ++i) {
                     const DeckAnalysis::Point& pt = an.at(i);
@@ -589,8 +589,8 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
                         ok = ok && lufs > -70.0 && val >= lo; // under the scale: a gap, not a line on the edge
                     } else {
                         val = k == 0 ? pt.leveller : k == 1 ? pt.compressor : k == 2 ? pt.density : pt.noise;
-                        ok = ok && pt.bypassed == unheard;
                     }
+                    ok = ok && pt.bypassed == unheard;
                     tr.add(X(i), Y(val), ok);
                 }
                 tr.flush();
@@ -669,6 +669,9 @@ void AnalysisWindow::paintDeck(HDC dc, int d, const RECT& area) {
             }
         }
     }
+    // a bypassed deck's row all grey (client, 2026-12-04: "in bypass everything grey"); after it, the histories keep
+    // the bypassed moments grey (kUnheard)
+    if (bypassed) theme::greyOut(dc, area);
 }
 
 // The scope (client, 2026-10-27: "an oscilloscope of L and R, to check whether it clips - of the input and the output,

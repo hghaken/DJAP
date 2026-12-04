@@ -50,7 +50,7 @@ void SetupWindow::show(HWND owner) {
         const DWORD style = WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
         dpi_ = owner ? GetDpiForWindow(owner) : 96;
         if (dpi_ == 0) dpi_ = 96;
-        RECT r{0, 0, px(470), px(258)};
+        RECT r{0, 0, px(540), px(258)};
         AdjustWindowRectExForDpi(&r, style, FALSE, 0, dpi_);
         hwnd_ = CreateWindowExW(WS_EX_CONTROLPARENT, kClass, L"Setup (DJAP plug-in)", style, CW_USEDEFAULT, CW_USEDEFAULT,
                                 r.right - r.left, r.bottom - r.top, owner, nullptr, g_module, this);
@@ -110,20 +110,21 @@ void SetupWindow::create() {
         return c;
     };
     HWND lookLabel = make(L"STATIC", L"Look-ahead", SS_LEFT | SS_CENTERIMAGE | SS_NOTIFY, 0, 14, 14, 110, 26);
-    look_ = make(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, idLook, 130, 14, 326, 300);
+    look_ = make(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, idLook, 130, 14, 396, 300);
     HWND osLabel = make(L"STATIC", L"Oversampling", SS_LEFT | SS_CENTERIMAGE | SS_NOTIFY, 0, 14, 48, 110, 26);
-    oversampling_ = make(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, idOversampling, 130, 48, 326, 300);
-    // (Mono was here until 0.1.410: now a box under the Link box of the plug-in's window - client, 2026-11-17)
+    oversampling_ = make(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, idOversampling, 130, 48, 396, 300);
+    // (Mono was here until 0.1.410: now a box under the Link box of the plug-in's window - client, 2026-11-17). The
+    // window 540 wide (470 until 2026-12-04: the link box's text was cut off at 120 dpi)
     link_ = make(L"BUTTON", L"Deck 1 and deck 2 keep the same settings (deck 1 leads; a change on either sets both)",
-                 BS_AUTOCHECKBOX | WS_TABSTOP, idLink, 14, 86, 440, 24);
-    tooltips_ = make(L"BUTTON", L"Show tooltips", BS_AUTOCHECKBOX | WS_TABSTOP, idTooltips, 14, 112, 440, 24);
+                 BS_AUTOCHECKBOX | WS_TABSTOP, idLink, 14, 86, 512, 24);
+    tooltips_ = make(L"BUTTON", L"Show tooltips", BS_AUTOCHECKBOX | WS_TABSTOP, idTooltips, 14, 112, 512, 24);
     updates_ = make(L"BUTTON", L"Look for a newer DJAP each time the DJ software loads the plug-in", BS_AUTOCHECKBOX | WS_TABSTOP,
-                    idUpdates, 14, 138, 440, 24);
+                    idUpdates, 14, 138, 512, 24);
     make(L"STATIC",
          L"The audio devices are the DJ software's. These settings, sounds and presets are the plug-in's own, apart "
          L"from the DJAP program's.",
-         SS_LEFT, 0, 14, 170, 442, 44);
-    close_ = make(L"BUTTON", L"Close", BS_OWNERDRAW | WS_TABSTOP, idClose, 370, 220, 86, 28);
+         SS_LEFT, 0, 14, 170, 512, 44);
+    close_ = make(L"BUTTON", L"Close", BS_OWNERDRAW | WS_TABSTOP, idClose, 440, 220, 86, 28);
     theme::makeButton(close_);
     theme::makeCombo(look_);
     theme::makeCombo(oversampling_);
