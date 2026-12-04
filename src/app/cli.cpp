@@ -233,8 +233,9 @@ int presets(const Settings& s, const fs::path& ini, bool iniFound) {
                     comp, bands, clip, v[pLimCeiling], used.c_str());
     }
     std::printf("\n  target LUFS, compressor threshold LU re target / ratio, clipper drive dB, limiter ceiling dBTP\n\n");
-    std::printf("  %-24s %-8s %6s %6s %8s %6s %9s %6s %7s %6s %5s %9s  %s\n", "EQ", "kind", "bass", "low", "low-mid",
-                "mid", "presence", "high", "treble", "auto", "sub", "contour", "used by");
+    std::printf("  %-24s %-8s %5s %6s %6s %8s %6s %6s %7s %9s %6s %7s %6s %6s %5s %9s  %s\n", "EQ", "kind", "bands",
+                "bass", "low", "low-mid", "body", "mid", "up-mid", "presence", "high", "treble", "air", "auto", "sub",
+                "contour", "used by");
     for (const Preset& p : s.colours) {
         const PresetValues& v = p.values;
         std::string kind = "own";
@@ -247,13 +248,17 @@ int presets(const Settings& s, const fs::path& ini, bool iniFound) {
         std::string used;
         if (s.deck[0].colour == p.name) used = "deck A";
         if (s.deck[1].colour == p.name) used += used.empty() ? "deck B" : ", deck B";
-        std::printf("  %s %-8s %+6.1f %+6.1f %+8.1f %+6.1f %+9.1f %+6.1f %+7.1f %5.0f%% %4.0f%% %8.0f%%  %s\n",
-                    padded(p.name, 24).c_str(), kind.c_str(), v[pToneBass], v[pToneLow], v[pToneLowMid], v[pToneMid],
-                    v[pTonePresence], v[pToneHigh], v[pToneTreble], v[pAutoAmount], v[pSubAmount], v[pLoudness],
-                    used.c_str());
+        char count[8] = "MB";
+        if (v[pToneBands] >= kToneMbRule + 0.5) std::snprintf(count, sizeof count, "%d", tonePointCount(v));
+        std::printf("  %s %-8s %5s %+6.1f %+6.1f %+8.1f %+6.1f %+6.1f %+7.1f %+9.1f %+6.1f %+7.1f %+6.1f %5.0f%% %4.0f%% "
+                    "%8.0f%%  %s\n",
+                    padded(p.name, 24).c_str(), kind.c_str(), count, v[pToneBass], v[pToneLow], v[pToneLowMid],
+                    v[pToneBody], v[pToneMid], v[pToneUpperMid], v[pTonePresence], v[pToneHigh], v[pToneTreble],
+                    v[pToneAir], v[pAutoAmount], v[pSubAmount], v[pLoudness], used.c_str());
     }
-    std::printf("\n  tone in dB (mid, low and high in use with 5, 6 and 7 MB Compressor bands in the loudness preset); "
-                "auto tone, sub bass and loudness in %%\n");
+    std::printf("\n  bands: the EQ's points in use - MB as many as the loudness preset's MB Compressor has bands (at "
+                "least 4), or 4 .. 10 (5 the mid, 6 the low, 7 the high, 8 the air, 9 the body, 10 the upper-mid); "
+                "tone in dB; auto tone, sub bass and loudness in %%\n");
     return 0;
 }
 

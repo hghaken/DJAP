@@ -62,10 +62,13 @@ void sections() {
         {"low +5 @ 180", pToneLow, pToneLowFreq, SvfCoeffs::Bell, 0.9, 180, 5},
         {"mid -4 @ 1000", pToneMid, pToneMidFreq, SvfCoeffs::Bell, 0.9, 1000, -4},
         {"high +3 @ 5000", pToneHigh, pToneHighFreq, SvfCoeffs::Bell, 0.9, 5000, 3},
+        {"body +5 @ 600", pToneBody, pToneBodyFreq, SvfCoeffs::Bell, 0.9, 600, 5},
+        {"upper-mid -4 @ 1800", pToneUpperMid, pToneUpperMidFreq, SvfCoeffs::Bell, 0.9, 1800, -4},
+        {"air +6 @ 12000", pToneAir, pToneAirFreq, SvfCoeffs::Bell, 0.9, 12000, 6},
     };
     for (const Case& c : cases) {
         PresetValues v = allOff();
-        v[pDensBands] = 7; // every point in use
+        v[pToneBands] = 10; // every point in use
         v[c.gain] = c.db;
         v[c.freq] = c.hz;
         double worst = 0.0;
@@ -224,7 +227,7 @@ void pointsInUse() {
         double hz;
         int from;
     };
-    const Point extra[] = {{1, pToneLow, 180, 6}, {3, pToneMid, 1000, 5}, {5, pToneHigh, 5000, 7}};
+    const Point extra[] = {{1, pToneLow, 180, 6}, {4, pToneMid, 1000, 5}, {7, pToneHigh, 5000, 7}};
     for (int bands = 1; bands <= kMaxBands; ++bands) {
         PresetValues v = allOff();
         v[pDensBands] = bands;
@@ -259,8 +262,85 @@ void pointsInUse() {
     four[pDensBands] = 4;
     seven[pDensBands] = 7;
     for (double f : {40.0, 180.0, 1000.0, 5000.0, 12000.0}) CHECK_NEAR(gainAt(four, f), gainAt(seven, f), 1e-9);
-    CHECK(toneSectionOf(0) == 0 && toneSectionOf(1) == 6 && toneSectionOf(2) == 1 && toneSectionOf(3) == 7 &&
-          toneSectionOf(4) == 2 && toneSectionOf(5) == 8 && toneSectionOf(6) == 3 && toneSectionOf(7) == -1);
+}
+
+// The EQ's own count (client, 2026-12-04: an EQ independent of the loudness preset, up to ten points): ToneBands 3
+// ("MB") is the rule above, 4..10 a fixed count whatever the MB Compressor has. Ten fixed places low to high; body,
+// upper-mid and air come in at 9, 10 and 8 points and never with the MB rule (at most 7).
+void ownCount() {
+    std::printf("-- the EQ's own point count\n");
+    const int from[kTonePoints] = {4, 6, 4, 9, 5, 10, 4, 7, 4, 8};
+    for (int n = 0; n < kTonePoints; ++n) CHECK(kTonePointFrom[n] == from[n]);
+    for (int n = 1; n < kTonePoints; ++n) // low to high
+        CHECK(paramInfo(kTonePointFreq[n]).def > paramInfo(kTonePointFreq[n - 1]).def);
+    // the help (tooltips, ini comments) of a point that is not always in use names its counts - not the MB
+    // Compressor's bands, which no longer decide it alone (phase 1 review: Low, Mid and High still did)
+    for (int n = 0; n < kTonePoints; ++n) {
+        if (kTonePointFrom[n] <= 4) continue;
+        char want[48];
+        if (kTonePointFrom[n] == kTonePoints) std::snprintf(want, sizeof want, "in use with %d points", kTonePoints);
+        else if (kTonePointFrom[n] == kTonePoints - 1)
+            std::snprintf(want, sizeof want, "in use with %d or %d points", kTonePointFrom[n], kTonePoints);
+        else std::snprintf(want, sizeof want, "in use with %d to %d points", kTonePointFrom[n], kTonePoints);
+        const char* help = paramInfo(kTonePointGain[n]).help;
+        const bool names = std::strstr(help, want) != nullptr, old = std::strstr(help, "MB Compressor has") != nullptr;
+        if (!names || old) std::printf("   %s: help does not say \"%s\"\n", paramInfo(kTonePointGain[n]).name, want);
+        CHECK(names && !old);
+    }
+    struct Point {
+        Param gain;
+        double hz;
+        int n;
+    };
+    const Point fresh[] = {{pToneBody, 600, 3}, {pToneUpperMid, 1800, 5}, {pToneAir, 12000, 9}};
+    for (int count = kToneMbRule; count <= kTonePoints; ++count) {
+        for (int bands : {1, 5, 7}) {
+            PresetValues v = allOff();
+            v[pDensBands] = bands;
+            v[pToneBands] = count;
+            const int want = count == kToneMbRule ? std::max(4, bands) : count;
+            CHECK(tonePointCount(v) == want);
+            int on = 0;
+            for (int n = 0; n < kTonePoints; ++n) {
+                on += tonePointOn(v, n) ? 1 : 0;
+                CHECK(tonePointOn(v, n) == (kTonePointFrom[n] <= want));
+            }
+            CHECK(on == want);
+            double heard[3] = {};
+            for (int k = 0; k < 3; ++k) {
+                PresetValues one = v; // this new point alone at +6 dB
+                one[fresh[k].gain] = 6;
+                heard[k] = gainAt(one, fresh[k].hz);
+                if (tonePointOn(v, fresh[k].n)) CHECK_NEAR(heard[k], 6.0, 0.05);
+                else CHECK(heard[k] == 0.0); // out of use: not a trace of it
+                CHECK_NEAR(colourCurveDb(one, nullptr, fs, fresh[k].hz), heard[k], 0.05);
+            }
+            if (bands == 5)
+                std::printf("   count %2d (MB Compressor 5 bands): %2d points; body %+5.2f, upper-mid %+5.2f, air "
+                            "%+5.2f dB\n", count, want, heard[0], heard[1], heard[2]);
+        }
+    }
+    // "MB" is the fixed count it stands for, bit for bit, with all ten points set (an EQ of before this version
+    // has no ToneBands key: it reads as "MB" and sounds as it did)
+    PresetValues all = allOff();
+    double db = -5.0;
+    for (int n = 0; n < kTonePoints; ++n, db += 1.1) all[kTonePointGain[n]] = db;
+    const Buffer l = sig::pinkNoise(fs, 0.5, 0.1, 11), r = sig::pinkNoise(fs, 0.5, 0.1, 12);
+    for (int bands = 1; bands <= kMaxBands; ++bands) {
+        PresetValues mb = all, fixed = all;
+        mb[pDensBands] = fixed[pDensBands] = bands;
+        mb[pToneBands] = kToneMbRule;
+        fixed[pToneBands] = std::max(4, bands);
+        const Stereo a = tdeck::run(fs, mb, l, r), b = tdeck::run(fs, fixed, l, r);
+        CHECK(a.l == b.l && a.r == b.r);
+    }
+    CHECK(paramInfo(pToneBands).def == kToneMbRule);
+    // the sections of the ten points, and back
+    const int section[kTonePoints] = {0, 6, 1, 9, 7, 10, 2, 8, 3, 11};
+    for (int n = 0; n < kTonePoints; ++n) CHECK(toneSectionOf(n) == section[n] && tonePointOfSection(section[n]) == n);
+    CHECK(toneSectionOf(kTonePoints) == -1 && toneSectionOf(-1) == -1);
+    CHECK(tonePointOfSection(4) == -1 && tonePointOfSection(5) == -1); // the loudness contour's shelves
+    CHECK(ColourConfig::kSections == 12);
 }
 
 // The spectrum window's EQ curve (colourCurveDb) against the processing itself: a colour with every tone section
@@ -305,6 +385,7 @@ int main() {
     autoTone();
     subBass();
     pointsInUse();
+    ownCount();
     curve();
     return test::finish("colour_test");
 }

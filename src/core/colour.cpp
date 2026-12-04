@@ -19,8 +19,8 @@ SvfCoeffs::Mode modeOf(int s) {
     return s == 0 || s == 4 ? SvfCoeffs::LowShelf : s == 3 || s == 5 ? SvfCoeffs::HighShelf : SvfCoeffs::Bell;
 }
 
-// The section of each EQ point, low to high (bass, low, low-mid, mid, presence, high, treble).
-constexpr int kSectionOfPoint[kTonePoints] = {0, 6, 1, 7, 2, 8, 3};
+// The section of each EQ point, low to high (bass, low, low-mid, body, mid, upper-mid, presence, high, treble, air).
+constexpr int kSectionOfPoint[kTonePoints] = {0, 6, 1, 9, 7, 10, 2, 8, 3, 11};
 
 // Section s's fixed gain and frequency from the values: a tone point's (0 dB while out of use), or the loudness
 // contour's. The one rule of the processing (makeColourConfig) and the curves (colourSectionDb).

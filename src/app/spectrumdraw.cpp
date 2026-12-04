@@ -18,9 +18,11 @@ const COLORREF kPlot = RGB(22, 24, 27), kGrid = RGB(70, 74, 80), kDim = RGB(120,
                kOrange = RGB(240, 130, 50), kTeal = RGB(80, 215, 195),
                kPurple = RGB(175, 145, 245), kWell = RGB(44, 47, 52), kCurve = RGB(250, 220, 90);
 // the tone sections' own colours (points and their thin curves); the loudness contour grey
-// bass blue, low tan, low-mid lilac, mid pink, presence orange, high red, treble green: neighbours apart
-const COLORREF kNodeColour[kNodes] = {RGB(120, 175, 255), RGB(220, 175, 135), RGB(205, 150, 255), RGB(255, 140, 190),
-                                      RGB(255, 190, 110), RGB(255, 120, 115), RGB(130, 230, 160)};
+// bass blue, low tan, low-mid lilac, body brown, mid pink, upper-mid lime, presence orange, high red, treble green,
+// air sky blue: neighbours apart
+const COLORREF kNodeColour[kNodes] = {RGB(120, 175, 255), RGB(220, 175, 135), RGB(205, 150, 255), RGB(190, 160, 120),
+                                      RGB(255, 140, 190), RGB(195, 225, 105), RGB(255, 190, 110), RGB(255, 120, 115),
+                                      RGB(130, 230, 160), RGB(150, 210, 255)};
 const COLORREF kLoudColour = RGB(150, 155, 162);
 constexpr double kSpecTop = 0.0, kSpecBottom = -96.0; // spectrum scale (dB): 8 grid lines of 12 dB
 constexpr double kDensityRange = 12.0;                 // the density bands' gains: +-12 dB
@@ -79,12 +81,15 @@ std::wstring dbText(double db) {
 
 } // namespace
 
-const Param kNodeFreq[kNodes] = {pToneBassFreq,     pToneLowFreq,  pToneLowMidFreq, pToneMidFreq,
-                                 pTonePresenceFreq, pToneHighFreq, pToneTrebleFreq};
-const Param kNodeGain[kNodes] = {pToneBass, pToneLow, pToneLowMid, pToneMid, pTonePresence, pToneHigh, pToneTreble};
+const Param kNodeFreq[kNodes] = {pToneBassFreq,     pToneLowFreq,  pToneLowMidFreq, pToneBodyFreq,   pToneMidFreq,
+                                 pToneUpperMidFreq, pTonePresenceFreq, pToneHighFreq, pToneTrebleFreq, pToneAirFreq};
+const Param kNodeGain[kNodes] = {pToneBass,     pToneLow,      pToneLowMid, pToneBody,   pToneMid,
+                                 pToneUpperMid, pTonePresence, pToneHigh,   pToneTreble, pToneAir};
+static_assert(kNodes == 10, "the EQ's ten points");
 
 const wchar_t* nodeName(int n) {
-    static const wchar_t* const names[kNodes] = {L"Bass", L"Low", L"Low-mid", L"Mid", L"Presence", L"High", L"Treble"};
+    static const wchar_t* const names[kNodes] = {L"Bass", L"Low",      L"Low-mid", L"Body",   L"Mid",
+                                                 L"Upper-mid", L"Presence", L"High", L"Treble", L"Air"};
     return n >= 0 && n < kNodes ? names[n] : L"";
 }
 

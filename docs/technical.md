@@ -378,23 +378,30 @@ volume.
 
 ### 5.1 Tone
 
-Four to seven sections, each a state-variable filter (2.3):
+Four to ten sections, each a state-variable filter (2.3):
 
 | Section | Type | Gain | Frequency | In use |
 |---|---|---|---|---|
 | Bass | low shelf, Q 0.71 | -12..+12 dB | 40..250 Hz (100) | always |
-| Low | bell, Q 0.9 | -12..+12 dB | 60..500 Hz (180) | 6 or 7 MB Compressor bands |
+| Low | bell, Q 0.9 | -12..+12 dB | 60..500 Hz (180) | from 6 points |
 | Low-mid | bell, Q 0.9 | -12..+12 dB | 150..1000 Hz (350) | always |
-| Mid | bell, Q 0.9 | -12..+12 dB | 400..2500 Hz (1000) | 5, 6 or 7 bands |
+| Body | bell, Q 0.9 | -12..+12 dB | 300..1500 Hz (600) | from 9 points |
+| Mid | bell, Q 0.9 | -12..+12 dB | 400..2500 Hz (1000) | from 5 points |
+| Upper-mid | bell, Q 0.9 | -12..+12 dB | 900..4000 Hz (1800) | 10 points |
 | Presence | bell, Q 0.9 | -12..+12 dB | 1000..6000 Hz (3000) | always |
-| High | bell, Q 0.9 | -12..+12 dB | 2500..12000 Hz (5000) | 7 bands |
+| High | bell, Q 0.9 | -12..+12 dB | 2500..12000 Hz (5000) | from 7 points |
 | Treble | high shelf, Q 0.71 | -12..+12 dB | 3000..16000 Hz (8000) | always |
+| Air | bell, Q 0.9 | -12..+12 dB | 8000..18000 Hz (12000) | from 8 points |
 
-The EQ has as many points as the MB Compressor of the deck's loudness preset has bands, but never fewer than four:
-5 bands bring in the mid, 6 the low too, 7 the high too. The four of every band count keep their places, so an EQ
-sounds the same at any band count as long as the new bells are at 0 dB. A bell the band count leaves out keeps its
-values but is silent: its gain glides to 0 dB like any other change (no click: `deck_test`, the high point at +6 dB
-going from 7 bands to 4 and back) and is then skipped.
+The EQ's **Bands** sets how many points are in use: **MB** (the default) as many as the MB Compressor of the deck's
+loudness preset has bands, but never fewer than four (so 4 to 7), or a fixed 4 to 10. The points come in in a fixed
+order - 5 the mid, 6 the low, 7 the high, 8 the air, 9 the body, 10 the upper-mid - and the four always present keep
+their places, so an EQ sounds the same at any count as long as the other bells are at 0 dB; an EQ saved before the
+count existed reads as MB and sounds bit for bit as before. A bell the count leaves out keeps its values but is
+silent: its gain glides to 0 dB like any other change (no click: `deck_test`, the high point at +6 dB going from 7
+bands to 4 and back, the air and the body point going from 10 points to 4 and back) and is then skipped. A bell costs
+no latency (it is an IIR filter, sample by sample) and about 0.025 % of one core per deck; ten bells across
+40 Hz - 18 kHz already overlap (a Q 0.9 bell is about 1.5 octaves wide), so ten is the limit.
 
 Targets glide with a 25 ms one-pole. Each section is redesigned once per control block (16 samples) when it moved
 by at least 0.005 dB or 0.05 Hz, and its coefficients are ramped linearly per sample from the old design to the new

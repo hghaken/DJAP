@@ -101,12 +101,19 @@ enum Param : int {
     pTonePresenceFreq,
     pToneTreble,
     pToneTrebleFreq,
-    pToneLow,           // three more bells, in use with 6 / 5 / 7 MB Compressor bands (tonePointOn)
+    pToneLow,           // three more bells, in use with 6 / 5 / 7 points (tonePointOn)
     pToneLowFreq,
     pToneMid,
     pToneMidFreq,
     pToneHigh,
     pToneHighFreq,
+    pToneBands,         // the EQ's point count: kToneMbRule = as the MB Compressor's bands, or 4..10
+    pToneAir,           // three more bells, in use with 8 / 9 / 10 points
+    pToneAirFreq,
+    pToneBody,
+    pToneBodyFreq,
+    pToneUpperMid,
+    pToneUpperMidFreq,
     pAutoAmount,        // auto tone: the balance per band pulled towards the reference
     pAutoMax,
     pAutoTime,
@@ -226,19 +233,25 @@ void enforceSplits(PresetValues& v, int changedSplit);
 // split along (and stops where the split rules stop the split); a split moved - by hand, pushed by a neighbour, or by
 // a new band count (then the new split nearest to it) - takes its point along, within the point's range. Returns the
 // parameters whose values changed. The one rule for every window that moves them, in the program and the plug-in.
-// The EQ's points from low to high: bass shelf, low, low-mid, mid, presence, high, treble shelf. Four are always in
-// use; the loudness preset's MB Compressor band count brings the others in - 5 bands the mid (1 kHz), 6 the low
-// (180 Hz) too, 7 the high (5 kHz) too (client, 2026-12-04: "with 5, 6 or 7 bands in the loudness preset the EQ has
-// as many bands; the EQ never has fewer than 4"). A point out of use keeps its values but is silent and hidden; it
-// comes back with them when the band count does. Only the band count counts, the MB Compressor on or off.
-inline constexpr int kTonePoints = 7;
-inline constexpr int kTonePointFreq[kTonePoints] = {pToneBassFreq,     pToneLowFreq,  pToneLowMidFreq, pToneMidFreq,
-                                                    pTonePresenceFreq, pToneHighFreq, pToneTrebleFreq};
-inline constexpr int kTonePointGain[kTonePoints] = {pToneBass,     pToneLow,  pToneLowMid, pToneMid,
-                                                    pTonePresence, pToneHigh, pToneTreble};
-inline constexpr int kTonePointFrom[kTonePoints] = {4, 6, 4, 5, 4, 7, 4}; // the band count that brings the point in
-int tonePointCount(const PresetValues& v);          // 4..7: max(4, the MB Compressor's bands)
-bool tonePointOn(const PresetValues& v, int point); // point 0..6 in use
+// The EQ's ten points from low to high: bass shelf, low, low-mid, body, mid, upper-mid, presence, high, treble shelf,
+// air. The EQ's count (ToneBands) says how many are in use, in a fixed order: four always, then the mid (5), the low
+// (6), the high (7), the air (8), the body (9), the upper-mid (10). Its default, "MB" (kToneMbRule), takes the count
+// from the loudness preset's MB Compressor: max(4, its bands), so 4..7 (client, 2026-12-04: "with 5, 6 or 7 bands in
+// the loudness preset the EQ has as many bands; the EQ never has fewer than 4"; the same day, the EQ made
+// independent with up to ten points - every EQ saved before has no ToneBands and stays "MB"). A point out of use keeps
+// its values but is silent and hidden; it comes back with them when the count does. Only the MB Compressor's band
+// count counts, the stage on or off.
+inline constexpr int kTonePoints = 10;
+inline constexpr int kToneMbRule = 3; // ToneBands: the count of the MB Compressor's rule
+inline constexpr int kTonePointFreq[kTonePoints] = {pToneBassFreq,     pToneLowFreq,     pToneLowMidFreq,
+                                                    pToneBodyFreq,     pToneMidFreq,     pToneUpperMidFreq,
+                                                    pTonePresenceFreq, pToneHighFreq,    pToneTrebleFreq,
+                                                    pToneAirFreq};
+inline constexpr int kTonePointGain[kTonePoints] = {pToneBass,     pToneLow,  pToneLowMid, pToneBody,   pToneMid,
+                                                    pToneUpperMid, pTonePresence, pToneHigh, pToneTreble, pToneAir};
+inline constexpr int kTonePointFrom[kTonePoints] = {4, 6, 4, 9, 5, 10, 4, 7, 4, 8}; // the count that brings it in
+int tonePointCount(const PresetValues& v);          // 4..10: ToneBands, or with "MB" max(4, the MB Compressor's bands)
+bool tonePointOn(const PresetValues& v, int point); // point 0..9 in use
 std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, double>>& changes, bool couple);
 // The same rule for the noise reduction's three splits (changedSplit 0..2).
 void enforceNoiseSplits(PresetValues& v, int changedSplit);

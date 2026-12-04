@@ -15,6 +15,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -107,6 +108,7 @@ public:
         else if (p_ == pCompMakeup && x < 0) std::snprintf(text, sizeof text, "auto");
         else if (p_ == pCompSideHpf && x <= 0) std::snprintf(text, sizeof text, "off");
         else if (p_ == pLevSilence && x < 0) std::snprintf(text, sizeof text, "hold");
+        else if (p_ == pToneBands && x < kToneMbRule + 0.5) std::snprintf(text, sizeof text, "MB");
         else std::snprintf(text, sizeof text, "%.*f", in.decimals, x);
         ascii(out, text);
     }
@@ -115,6 +117,8 @@ public:
         if (p_ == pCompMakeup && s.find("auto") != std::string::npos) return v = 0.0, true;
         if (p_ == pCompSideHpf && s.find("off") != std::string::npos) return v = 0.0, true;
         if (p_ == pLevSilence && s.find("hold") != std::string::npos) return v = 0.0, true;
+        if (p_ == pToneBands && (s.find("MB") != std::string::npos || s.find("mb") != std::string::npos))
+            return v = 0.0, true;
         if (paramInfo(p_).isSwitch && (s == "On" || s == "on")) return v = 1.0, true;
         if (paramInfo(p_).isSwitch && (s == "Off" || s == "off")) return v = 0.0, true;
         std::string t = s;
@@ -553,6 +557,7 @@ tresult PLUGIN_API Plugin::setState(IBStream* state) {
     if (damaged || !s.readDouble(look) || !s.readInt8(bypass) || !s.readInt32(count)) return kResultFalse;
     if (!std::isfinite(look)) look = 1.5; // not a number: snapLook would make it 0 ms - no true-peak limiting
     PresetValues v = currentValues();
+    std::array<bool, kParamCount> seen{};
     bool haveAttack = false;
     double oldFastDown = -1.0;
     for (int32 i = 0; i < count; ++i) {
@@ -560,10 +565,18 @@ tresult PLUGIN_API Plugin::setState(IBStream* state) {
         double x = 0;
         if (damaged || !s.readDouble(x)) return kResultFalse;
         for (int p = 0; p < kParamCount; ++p)
-            if (key == paramInfo(p).key) v[static_cast<size_t>(p)] = x; // unknown keys (a newer version): skipped
+            if (key == paramInfo(p).key) { // unknown keys (a newer version): skipped
+                v[static_cast<size_t>(p)] = x;
+                seen[static_cast<size_t>(p)] = true;
+            }
         haveAttack = haveAttack || key == paramInfo(pLevAttack).key;
         if (key == "LevellerFastDown") oldFastDown = x;
     }
+    // an EQ value the project does not have (a project of a version before it - 0.1.458 had no ToneBands, Air,
+    // Body, Upper-mid): its default, which is how that project sounded - not this instance's own value. Below, a
+    // named EQ in the settings file still takes over (the base gets the same default).
+    for (int p = kFirstColourParam; p < kParamCount; ++p)
+        if (!seen[static_cast<size_t>(p)]) v[static_cast<size_t>(p)] = paramInfo(p).def;
     // a project of the versions before Attack / Release: its "Fast down" (dB/s; 0 = Speed) is the Attack in seconds
     // per 10 dB (as Settings does for a saved preset)
     if (!haveAttack && oldFastDown >= 0.0) v[pLevAttack] = attackFromFastDown(oldFastDown, v[pLevSpeed]);

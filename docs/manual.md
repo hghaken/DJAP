@@ -43,7 +43,7 @@ Each deck runs the same chain of processing stages:
 |---|---|
 | **Leveller** | A slow, automatic hand on the volume: quiet and loud songs come out at the same loudness. It does not follow the music within a song and holds still during fades and short pauses; a quiet part that stays (a soft verse, a breakdown) comes up to the target after a few seconds. After 2 seconds of silence (a stopped deck) it goes to +12 dB (the "After silence" setting), so the next song starts from the top and comes down as far as it needs. |
 | **Noise** | Noise reduction (off unless you switch it on): hiss, hum and rumble are turned down in pauses and quiet passages, in four bands; the music above its threshold passes untouched. |
-| **EQ** | The tone of the music: bass, low-mid, presence and treble - and with 5, 6 or 7 MB Compressor bands a mid, low and high bell too -, an automatic tone correction per song, a sub-bass generator and a contour for quiet listening. |
+| **EQ** | The tone of the music: bass, low-mid, presence and treble - and up to six more bells (low, body, mid, upper-mid, high, air): as many points as the MB Compressor has bands, or a count of its own up to ten -, an automatic tone correction per song, a sub-bass generator and a contour for quiet listening. |
 | **Compressor** | Evens out the loud parts within a song. |
 | **MB Compressor** | A multiband stage (1 to 7 frequency bands): a band that sticks out is turned down, one that falls away is lifted - the full, dense "radio" sound. |
 | **Bass enhancer** | Overtones of the bass, so the bass is heard on small speakers. |
@@ -379,7 +379,7 @@ that still shows every meter row and a readable spectrum.
   click switches it; saved per deck.
 - **Sound** and its **Edit...** button: the deck's sound - a loudness preset (the loudness and dynamics, chapter 6)
   with an EQ (the tone, chapter 7) under one name - and the Sound window (4.6). Beside the button the sound's two
-  parts, for example "Medium, Auto".
+  parts, for example "Medium, Auto" - and "(10 bands)" after the EQ when its Bands is a count of its own (7.3).
 
 A new sound is heard at once, without a click.
 
@@ -1067,20 +1067,27 @@ switches: a part with all its amounts at 0 is off. The Tone and Auto tone tabs h
 
 | Tab | Value | Unit | Range | Default | What it does |
 |---|---|---|---|---|---|
-| Tone | Bass | dB | -12 .. +12 | 0 | Low shelf: more or less bass below its corner (0 = off). |
+| Tone | Bands | | MB, 4 .. 10 | MB | How many points the EQ has: MB = as many as the loudness preset's MB Compressor has bands (at least 4), or a fixed count (below). |
+| | Bass | dB | -12 .. +12 | 0 | Low shelf: more or less bass below its corner (0 = off). |
 | | Bass corner | Hz | 40 .. 250 | 100 | Where the bass shelf starts. |
-| | Low | dB | -12 .. +12 | 0 | Bell: kick and body. In use with 6 or 7 MB Compressor bands. |
+| | Low | dB | -12 .. +12 | 0 | Bell: kick and body. In use from 6 points. |
 | | Low frequency | Hz | 60 .. 500 | 180 | Centre of the low bell. |
 | | Low-mid | dB | -12 .. +12 | 0 | Bell: less takes out boom and mud. |
 | | Low-mid frequency | Hz | 150 .. 1000 | 350 | Centre of the low-mid bell. |
-| | Mid | dB | -12 .. +12 | 0 | Bell: the body of voices and instruments. In use with 5, 6 or 7 MB Compressor bands. |
+| | Body | dB | -12 .. +12 | 0 | Bell: warmth and fullness of voices and instruments. In use from 9 points. |
+| | Body frequency | Hz | 300 .. 1500 | 600 | Centre of the body bell. |
+| | Mid | dB | -12 .. +12 | 0 | Bell: the body of voices and instruments. In use from 5 points. |
 | | Mid frequency | Hz | 400 .. 2500 | 1000 | Centre of the mid bell. |
+| | Upper-mid | dB | -12 .. +12 | 0 | Bell: nasal or honky tones, the bite of guitars. In use with 10 points. |
+| | Upper-mid frequency | Hz | 900 .. 4000 | 1800 | Centre of the upper-mid bell. |
 | | Presence | dB | -12 .. +12 | 0 | Bell: voices and leads forward or back. |
 | | Presence frequency | Hz | 1000 .. 6000 | 3000 | Centre of the presence bell. |
-| | High | dB | -12 .. +12 | 0 | Bell: hi-hats, sibilance, edge. In use with 7 MB Compressor bands. |
+| | High | dB | -12 .. +12 | 0 | Bell: hi-hats, sibilance, edge. In use from 7 points. |
 | | High frequency | Hz | 2500 .. 12000 | 5000 | Centre of the high bell. |
 | | Treble | dB | -12 .. +12 | 0 | High shelf: more or less highs above its corner. |
 | | Treble corner | Hz | 3000 .. 16000 | 8000 | Where the treble shelf starts. |
+| | Air | dB | -12 .. +12 | 0 | Bell: shine and air above the treble. In use from 8 points. |
+| | Air frequency | Hz | 8000 .. 18000 | 12000 | Centre of the air bell. |
 | Auto tone | Amount | % | 0 .. 100 | 0 | How far each song's balance is pulled towards the reference (0 = off). |
 | | Maximum | dB | 0 .. 9 | 6 | The largest correction of a band (treble: half of it - the top of an old recording is often its hiss). |
 | | Time | s | 2 .. 60 | 10 | How long a band is measured before it is corrected; faster for the first seconds of a song. |
@@ -1090,17 +1097,22 @@ switches: a part with all its amounts at 0 is off. The Tone and Auto tone tabs h
 
 The auto tone holds still during breakdowns and fades, so a quiet part does not change the sound.
 
-**As many EQ bands as MB Compressor bands.** The EQ has four points - bass, low-mid, presence and treble - and one more
-for each band of the deck's MB Compressor over four (in its loudness preset, 6.3): with **5 bands** the **mid**
-(1 kHz) comes in, with **6** the **low** (180 Hz) too, with **7** the **high** (5 kHz) too. From low to high they are
-then bass, low, low-mid, mid, presence, high and treble; each is set like the four. With fewer bands such a point is
-hidden and silent, but keeps its values: it comes back as it was when the band count does. The four stay where they
-are at every band count, so the shipped EQs sound the same with any loudness preset. The EQ window shows the points
-of the deck it was opened from, and follows when that deck's band count changes.
+**How many EQ points: Bands.** The EQ always has four points - bass, low-mid, presence and treble - and **Bands**
+(behind the Tone tab's title) says how many more. **MB**, the default, follows the deck's MB Compressor (in its
+loudness preset, 6.3): one more point for each band over four, so with **5 bands** the **mid** (1 kHz) comes in, with
+**6** the **low** (180 Hz) too, with **7** the **high** (5 kHz) too. Or choose a count of the EQ's own, **4 to 10**,
+whatever the loudness preset has: 5 brings in the mid, 6 the low, 7 the high, **8** the **air** (12 kHz, above the
+treble), **9** the **body** (600 Hz) and **10** the **upper-mid** (1.8 kHz). From low to high the ten are bass, low,
+low-mid, body, mid, upper-mid, presence, high, treble and air; each is set like the four. Click - or + beside the
+count, or turn the mouse wheel over it; its arrow sets it back. A point the count leaves out is hidden and silent,
+but keeps its values: it comes back as it was when the count does. The four stay where they are at every count, so
+the shipped EQs - and every EQ saved before this choice existed, which reads as MB - sound the same. With MB the EQ
+window shows the points of the deck it was opened from, and follows when that deck's band count changes. More points
+cost no delay and very little processor time.
 
 **The Tone tab** has no sliders: one graph, the EQ curve over the deck's spectrum (grey: going in; the line: coming
-out). Each section in use - the bass shelf, the low-mid bell, the presence bell and the treble shelf, and with 5 to 7
-bands the mid, low and high bells - is a thin line in its own colour with a point; together they make the thick yellow line (with the contour, grey, when it is on;
+out). Each section in use - the bass shelf, the low-mid bell, the presence bell and the treble shelf, and the bells
+Bands brings in - is a thin line in its own colour with a point; together they make the thick yellow line (with the contour, grey, when it is on;
 the sub bass's range is shaded under the 0 dB line). Drag a point: left or right moves its frequency, up or down its
 gain. Through each point run two dashed lines in its colour: drag the upright one anywhere along it to move the
 frequency alone, the level one to move the gain alone. Each point's name carries its gain and frequency ("Bass
@@ -1211,8 +1223,9 @@ while the deck is bypassed; its points still drag):
   the curve of the points, the EQ as set (the points lie on it); dashed - with the auto tone's correction for
   this song, what the EQ does now (only while it corrects); thin - each tone section on its own. A shaded block marks
   the sub bass's range. (The main window's meter panel shows one curve: what the EQ does now, the dashed one here.)
-- A **point per tone section in use**: bass (blue), low-mid (purple), presence (orange), treble (green), and with 5,
-  6 or 7 MB Compressor bands mid (pink), low (tan) and high (red) - see 7.3. **Drag** a point:
+- A **point per tone section in use**: bass (blue), low-mid (purple), presence (orange), treble (green), and as many
+  as the EQ's Bands brings in: mid (pink), low (tan), high (red), air (sky blue), body (brown) and upper-mid (lime) -
+  see 7.3. **Drag** a point:
   left and right change its frequency, up and down its gain, in the same steps as the EQ window's sliders.
   **Double-click** a point to set its gain back to 0 dB. This changes the EQ itself - every deck using it
   - is heard at once and saved when you let go of the mouse. The EQ window and the bass sliders follow.
@@ -1366,7 +1379,7 @@ the spectrum window, the Setup window and the right-click menu now.
 - Choosing a loudness preset or EQ loads its values. Choosing the one that is already chosen loads its values again -
   back to the loudness preset after changes. "(other values)" means the values match no loudness preset in the list (for example a
   project made on another computer).
-- **Every value is a parameter** the DJ software can show and automate: the 91 values of the loudness preset and EQ
+- **Every value is a parameter** the DJ software can show and automate: the 98 values of the loudness preset and EQ
   (named "Stage: value", for example "Compressor: Threshold", grouped by stage), the loudness preset and EQ lists, Bypass
   and the look-ahead. They move in the same steps as the program's sliders.
 - A **project** (or a preset of the DJ software) stores the values themselves, not only the loudness preset's name: it

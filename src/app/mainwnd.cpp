@@ -847,7 +847,11 @@ void MainWindow::refreshStrip(int d) {
     if (sel < 0 || extra) fillSounds(d); // the extra entry comes, goes, or shows the parts as they are now
     if (sel < 0) sel = static_cast<int>(SendMessageW(s.sound, CB_GETCOUNT, 0, 0) - 1);
     if (SendMessageW(s.sound, CB_GETCURSEL, 0, 0) != sel) SendMessageW(s.sound, CB_SETCURSEL, static_cast<WPARAM>(sel), 0);
-    const std::wstring parts = fromUtf8(k.preset) + L", " + fromUtf8(k.colour);
+    std::wstring parts = fromUtf8(k.preset) + L", " + fromUtf8(k.colour);
+    // an EQ with a count of its own says so ("MB": as many as the loudness preset's MB Compressor, nothing to add)
+    const Preset* eq = settings_.find(k.colour, PresetKind::Colour);
+    if (eq && eq->values[pToneBands] >= kToneMbRule + 0.5)
+        parts += L" (" + std::to_wstring(tonePointCount(eq->values)) + L" bands)";
     wchar_t now[256] = {};
     GetWindowTextW(s.parts, now, 256);
     if (parts != now) SetWindowTextW(s.parts, parts.c_str());

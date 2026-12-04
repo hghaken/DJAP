@@ -24,6 +24,7 @@ std::wstring hzText(double hz) { return hz >= 1000.0 ? number(hz / 1000.0, 1, L"
 } // namespace
 
 bool ToneGraphs::owns(int param) const {
+    if (param == pToneBands) return true;
     for (int n = 0; n < kPoints; ++n)
         if (param == kTonePointFreq[n] || param == kTonePointGain[n]) return true;
     return false;
@@ -46,9 +47,9 @@ int ToneGraphs::partner(int param) const {
 
 // Every point measured once (the font); layout picks those in use for the deck's band count.
 void ToneGraphs::measure(HDC dc) {
-    static const wchar_t* const kWidest[kPoints] = {L"+12.0 dB  250 Hz",  L"+12.0 dB  500 Hz",  L"+12.0 dB  1000 Hz",
-                                                    L"+12.0 dB  2.5 kHz", L"+12.0 dB  6.0 kHz", L"+12.0 dB  12.0 kHz",
-                                                    L"+12.0 dB  16.0 kHz"};
+    static const wchar_t* const kWidest[kPoints] = {
+        L"+12.0 dB  250 Hz",  L"+12.0 dB  500 Hz",  L"+12.0 dB  1000 Hz", L"+12.0 dB  1.5 kHz",  L"+12.0 dB  2.5 kHz",
+        L"+12.0 dB  4.0 kHz", L"+12.0 dB  6.0 kHz", L"+12.0 dB  12.0 kHz", L"+12.0 dB  16.0 kHz", L"+12.0 dB  18.0 kHz"};
     all_.count = kPoints;
     for (int n = 0; n < kPoints; ++n) {
         all_.param[n] = kTonePointGain[n];
@@ -57,12 +58,28 @@ void ToneGraphs::measure(HDC dc) {
     }
     measureLegend(dc, all_);
     titleW_ = textWidth(dc, L"Tone");
+    bandsLabelW_ = textWidth(dc, L"Bands");
+    bandsValueW_ = std::max(textWidth(dc, L"MB (7)"), textWidth(dc, L"10"));
 }
 
-// One panel: the legend of the points in use in its header, the curve under it.
+std::wstring ToneGraphs::bandsText() const {
+    const int n = tonePointCount(values_);
+    return values_[pToneBands] < kToneMbRule + 0.5 ? L"MB (" + std::to_wstring(n) + L")" : std::to_wstring(n);
+}
+
+// One panel: behind the title the count with its - and + and reset icon, then the legend of the points in use in
+// its header (on the title's line where it fits, else under it), the curve under them.
 void ToneGraphs::layout(int w, int h) {
     const int pad = px(5);
     panel_ = {pad, pad, w - pad, h - pad};
+    const int rowH = px(18), top = static_cast<int>(panel_.top) + px(3) - (rowH - textH_) / 2;
+    const int left = static_cast<int>(panel_.left) + px(6), labelX = left + titleW_ + px(16);
+    const int minusX = labelX + bandsLabelW_ + px(8) + bandsValueW_ + px(8), plusX = minusX + px(18) + px(4);
+    const int iconX = plusX + px(18) + px(4);
+    bandsItem_ = {labelX, top, minusX, top + rowH};
+    steppers_.push_back({RECT{minusX, top + px(1), minusX + px(18), top + rowH - px(1)}, pToneBands, -1, L"\x2212"});
+    steppers_.push_back({RECT{plusX, top + px(1), plusX + px(18), top + rowH - px(1)}, pToneBands, 1, L"+"});
+    icons_.push_back({RECT{iconX, top, iconX + px(22), top + rowH}, pToneBands});
     legend_.count = 0;
     for (int n = 0; n < kPoints; ++n) {
         if (!tonePointOn(values_, n)) continue;
@@ -74,24 +91,40 @@ void ToneGraphs::layout(int w, int h) {
         legend_.valueW[j] = all_.valueW[n];
         pointOf_[j] = n;
     }
-    layoutLegend(legend_, panel_, titleW_, 0);
+    layoutLegend(legend_, panel_, iconX + px(22) - left, 0); // the legend behind the count's icon
 }
 
-// Always a tool per point for its name and its reset icon, in the points' order: a point out of use has an empty
-// rectangle (the tooltip control keeps its tools by number).
+// The same number of tools every time (the tooltip control keeps its tools by number): the header's - the curve's
+// text left and right of the count, the count's name and its icon -, the rest of the panel's, and a tool per point
+// for its name and its reset icon, in the points' order: a point out of use has an empty rectangle.
 void ToneGraphs::fillTips(std::vector<Tip>& out) {
     static const wchar_t* const kCurveTip =
         L"The EQ's tone: four sections - the bass shelf, the low-mid bell, the presence bell and the treble shelf - "
-        L"and one more bell for each band of the loudness preset's MB Compressor over four (5 bands: the mid, 6: the "
-        L"low too, 7: the high too); each a thin line in its colour, together the thick yellow line (with the contour "
-        L"when that is on, grey). A bell the band count leaves out keeps its values and is silent. Behind: the deck's "
+        L"and as many more bells as Bands (in the top line) brings in: 5 the mid, 6 the low too, 7 the high, 8 the air, "
+        L"9 the body, 10 the upper-mid. MB takes the count from the loudness preset's MB Compressor (as many as it "
+        L"has bands, at least 4). Each section a thin line in its colour, together the thick yellow line (with the "
+        L"contour when that is on, grey). A bell the count leaves out keeps its values and is silent. Behind: the deck's "
         L"spectrum, grey going in, the line coming out. Dashed: the curve with the auto tone's corrections of this "
         L"moment.\n\nDrag a point: left or right moves its frequency, up or down its gain. Or drag one of its dashed "
         L"lines: the upright one anywhere along it for the frequency alone, the level one for the gain alone. Each "
         L"point's name carries its gain and frequency. The mouse wheel over a point, its level line or its name in the "
         L"legend steps its gain by 0.5 dB, over its upright line its frequency. The arrow behind a value in the "
         L"legend sets the point back - its gain and its frequency.";
-    legendTips(legend_, panel_, kCurveTip, out);
+    const RECT& c = panel_;
+    const RECT& lb = legend_.bounds;
+    const RECT& bandsIcon = icons_[0].rect;
+    const LONG hb = legend_.inLine ? legend_.headerBottom : lb.top; // the header: the title's line
+    out.push_back({RECT{c.left, c.top, bandsItem_.left, hb}, kCurveTip, -1, -1});
+    out.push_back({RECT{bandsItem_.left, c.top, bandsIcon.left, hb}, nullptr, pToneBands, -1});
+    out.push_back({bandsIcon, nullptr, -1, pToneBands});
+    out.push_back({RECT{bandsIcon.right, c.top, legend_.inLine ? lb.left : c.right, hb}, kCurveTip, -1, -1});
+    if (legend_.inLine) {
+        out.push_back({RECT{lb.right, c.top, c.right, hb}, kCurveTip, -1, -1});
+        out.push_back({RECT{c.left, hb, c.right, c.bottom}, kCurveTip, -1, -1});
+    } else {
+        out.push_back({RECT{lb.right, lb.top, c.right, c.bottom}, kCurveTip, -1, -1});
+        out.push_back({RECT{c.left, lb.bottom, lb.right, c.bottom}, kCurveTip, -1, -1});
+    }
     RECT item[kPoints] = {}, icon[kPoints] = {};
     for (int j = 0; j < legend_.count; ++j) item[pointOf_[j]] = legend_.item[j];
     for (const Icon& i : icons_)
@@ -117,6 +150,11 @@ void ToneGraphs::renderStill(HDC dc, int w, int h) {
         drawPanels(g, &panel_, 1);
     }
     all.push_back({static_cast<int>(panel_.left) + px(6), static_cast<int>(panel_.top) + px(3), L"Tone", kDim, TA_LEFT});
+    {
+        const int y = static_cast<int>(bandsItem_.top + (bandsItem_.bottom - bandsItem_.top - th) / 2.0 + 0.5);
+        all.push_back({static_cast<int>(bandsItem_.left), y, L"Bands", kDim, TA_LEFT});
+        all.push_back({static_cast<int>(bandsItem_.left) + bandsLabelW_ + px(8), y, bandsText(), kOrange, TA_LEFT});
+    }
     plot_.l = panel_.left + px(34);
     plot_.r = panel_.right - px(10);
     plot_.t = legend_.headerBottom + px(8);
@@ -349,6 +387,9 @@ bool ToneGraphs::dragValue2(int mark, POINT p, double& v) const {
 // The wheel steps a point's gain: over the point, its level line, or its name and value in the legend (or its
 // icon); over its upright line, its frequency.
 int ToneGraphs::wheelParam(POINT p) const {
+    if (PtInRect(&bandsItem_, p)) return pToneBands;
+    for (const Stepper& s : steppers_)
+        if (PtInRect(&s.rect, p)) return s.param;
     for (int j = 0; j < legend_.count; ++j)
         if (PtInRect(&legend_.item[j], p)) return legend_.param[j];
     for (const Icon& icon : icons_)

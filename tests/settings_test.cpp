@@ -1246,6 +1246,71 @@ void coupled() {
         std::printf("   the high point out of use with 4 bands: rests at %.0f Hz, the splits move alone\n",
                     four3);
     }
+    {
+        // the EQ's own count (ToneBands) apart from the MB Compressor's: only the points in use couple
+        PresetValues w = defaultValues();
+        w[pDensBands] = 7;
+        loadDefaultSplits(w, 7);
+        w[pToneBands] = 4; // the high point out of use although the MB Compressor has 7 bands
+        const double s6 = w[pDensSplit6];
+        w[pToneHighFreq] = s6;
+        applyCoupled(w, {{pDensSplit6, s6 * 1.1}}, true);
+        CHECK(w[pToneHighFreq] == s6 && !tonePointOn(w, 7));
+        // ten points with 4 bands: the body point (600 Hz) on split 2 goes along with it, the air point too far
+        w[pDensBands] = 4;
+        loadDefaultSplits(w, 4);
+        w[pToneBands] = 10;
+        w[pToneBodyFreq] = w[pDensSplit2];
+        CHECK(tonePointOn(w, 3) && w[pToneBodyFreq] == 600);
+        applyCoupled(w, {{pDensSplit2, 660.0}}, true);
+        CHECK(w[pToneBodyFreq] == 660 && w[pDensSplit2] == 660);
+        applyCoupled(w, {{pToneBodyFreq, 720.0}}, true); // and the point takes its split along
+        CHECK(w[pDensSplit2] == 720);
+        w[pToneBands] = 8; // the body point out of use: it rests, the split moves alone
+        applyCoupled(w, {{pDensSplit2, 650.0}}, true);
+        CHECK(w[pToneBodyFreq] == 720 && w[pDensSplit2] == 650);
+        std::printf("   own count: 4 points with 7 bands - the high point rests; 10 points with 4 bands - the body "
+                    "point moves with split 2\n");
+    }
+}
+
+// The EQ's own point count (ToneBands, 2026-12-04): an EQ without the key - every EQ saved before - is "MB" (3, the
+// MB Compressor's rule); a count from a hand-edited file is brought into 3..10 and rounded; it is saved and read back.
+void toneBands() {
+    std::printf("-- the EQ's own point count in the settings file\n");
+    const PresetKind C = PresetKind::Colour;
+    Settings old;
+    old.fromText("[Colour Old EQ]\nBass=4\nAir=3\n");
+    CHECK(old.find("Old EQ", C) && old.find("Old EQ", C)->values[pToneBands] == kToneMbRule);
+    for (int i = 0; i < kShippedColourCount; ++i) CHECK(shippedColourValues(i)[pToneBands] == kToneMbRule);
+    struct Case {
+        const char* text;
+        double want;
+    };
+    const Case cases[] = {{"1", 3}, {"nan", 3}, {"99", 10}, {"-4", 3}, {"6.4", 6}, {"7.6", 8}, {"10", 10}, {"3", 3}};
+    for (const Case& c : cases) {
+        Settings odd;
+        odd.fromText(std::string("[Colour Odd]\nToneBands=") + c.text + "\n");
+        const Preset* p = odd.find("Odd", C);
+        CHECK(p && p->values[pToneBands] == c.want);
+        if (p && p->values[pToneBands] != c.want)
+            std::printf("   ToneBands=%s read as %.2f, not %.0f\n", c.text, p->values[pToneBands], c.want);
+    }
+    PresetValues v = shippedColourValues(shippedColourIndex("Warm"));
+    v[pToneBands] = 9;
+    v[pToneBody] = -2.5;
+    v[pToneBodyFreq] = 700;
+    Settings s;
+    std::string err;
+    CHECK(s.saveAs("Nine", v, err, C));
+    const std::string text = s.toText();
+    CHECK(text.find("ToneBands=9") != std::string::npos);
+    Settings back;
+    back.fromText(text);
+    const Preset* p = back.find("Nine", C);
+    CHECK(p && p->values[pToneBands] == 9 && p->values[pToneBody] == -2.5 && p->values[pToneBodyFreq] == 700);
+    CHECK(p && back.resetValueOf("Nine", pToneBands) == 9);
+    std::printf("   no key: MB; 1 / nan / 99 -> 3 / 3 / 10; 9 saved and read back\n");
 }
 
 // The Setup window's Factory reset: the shipped presets, EQs and sounds as shipped, the own ones gone from the
@@ -1380,6 +1445,7 @@ int main() {
     savedValues(dir);
     positions();
     coupled();
+    toneBands();
     roundTrip(dir);
     presetRules();
     handEdited();

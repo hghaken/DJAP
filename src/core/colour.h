@@ -17,9 +17,10 @@ constexpr int kColourBlock = 16; // samples per control() call: the deck's contr
 // The colour part of a deck's configuration (trivially copyable, inside DeckConfig).
 struct ColourConfig {
     // bass, low-mid, presence, treble (the auto tone corrects these four), loudness bass, loudness treble, low, mid,
-    // high (0 dB while out of use)
-    static constexpr int kSections = 9;
-    double gainDb[kSections] = {}, hz[kSections] = {100, 350, 3000, 8000, 100, 10000, 180, 1000, 5000};
+    // high, body, upper-mid, air (0 dB while out of use)
+    static constexpr int kSections = 12;
+    double gainDb[kSections] = {};
+    double hz[kSections] = {100, 350, 3000, 8000, 100, 10000, 180, 1000, 5000, 600, 1800, 12000};
     double autoAmount = 0.0, autoMax = 6.0;   // 0..1, dB
     double autoA = 0.0, autoFastA = 0.0;      // control-rate one-poles of the measurement (slow, first seconds)
     double subGain = 0.0, subHz = 80.0;

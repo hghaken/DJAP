@@ -38,8 +38,9 @@ struct Data {
     int snapSplit = -1;       // the split a dragged point sits on (drawn brighter), -1: none
 };
 
-// The EQ's points (params.h kTonePointFreq): 0 bass, 1 low, 2 low-mid, 3 mid, 4 presence, 5 high, 6 treble - those in
-// use for the deck's band count (tonePointOn) are drawn and dragged. Their names and colours are the EQ window's too.
+// The EQ's points (params.h kTonePointFreq): 0 bass, 1 low, 2 low-mid, 3 body, 4 mid, 5 upper-mid, 6 presence, 7 high,
+// 8 treble, 9 air - those in use for the EQ's count (tonePointOn) are drawn and dragged. Their names and colours are
+// the EQ window's too.
 constexpr int kNodes = kTonePoints;
 extern const Param kNodeFreq[kNodes], kNodeGain[kNodes];
 const wchar_t* nodeName(int n);

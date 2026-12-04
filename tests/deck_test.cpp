@@ -955,6 +955,16 @@ double toneFor(int p) {
     case pToneHigh:
     case pToneHighFreq:
         return 5000;
+    case pToneBody:
+    case pToneBodyFreq:
+        return 600;
+    case pToneUpperMid:
+    case pToneUpperMidFreq:
+    case pToneBands: // 10 -> 8 points: the upper-mid and the body leave
+        return 1800;
+    case pToneAir:
+    case pToneAirFreq:
+        return 12000;
     case pTonePresence:
     case pTonePresenceFreq:
         return 3000;
@@ -1005,9 +1015,13 @@ void clicks() {
     colourBase[pToneLowMid] = -2;
     colourBase[pTonePresence] = 2;
     colourBase[pToneTreble] = 2;
-    colourBase[pToneLow] = 2; // the three points of 5 - 7 bands in use too
+    colourBase[pToneLow] = 2; // every point in use: ten
     colourBase[pToneMid] = -2;
     colourBase[pToneHigh] = 2;
+    colourBase[pToneBody] = 2;
+    colourBase[pToneUpperMid] = -2;
+    colourBase[pToneAir] = 2;
+    colourBase[pToneBands] = 10;
     colourBase[pDensBands] = 7;
     loadDefaultSplits(colourBase, 7);
     colourBase[pSubAmount] = 30;
@@ -1074,6 +1088,28 @@ void clicks() {
         ratio = clickRatio(seven, ctl, {{frames(3.0), four, ctl}, {frames(3.3), seven, ctl}}, 3.0, 4.0, t.first,
                            t.second);
         std::printf("   EQ high point +6 dB, bands 7 -> 4 -> 7 (5 kHz): %.2f\n", ratio);
+        CHECK(ratio < 1.5);
+        // the EQ's own count: the air point (+6 dB at 12 kHz) out of use and back, 10 points -> 4 -> 10
+        PresetValues ten = base;
+        ten[pToneAir] = 6;
+        ten[pToneBands] = 10;
+        PresetValues fewer = ten;
+        fewer[pToneBands] = 4;
+        const auto& a = tone(12000);
+        ratio = clickRatio(ten, ctl, {{frames(3.0), fewer, ctl}, {frames(3.3), ten, ctl}}, 3.0, 4.0, a.first,
+                           a.second);
+        std::printf("   EQ air point +6 dB, 10 points -> 4 -> 10 (12 kHz): %.2f\n", ratio);
+        CHECK(ratio < 1.5);
+        // the same with the body point at 600 Hz: a 12 kHz tone hides a jump in its own large second difference
+        // (without the glide: air 1.37, body far over)
+        ten[pToneAir] = 0;
+        ten[pToneBody] = 6;
+        fewer = ten;
+        fewer[pToneBands] = 4;
+        const auto& b6 = tone(600);
+        ratio = clickRatio(ten, ctl, {{frames(3.0), fewer, ctl}, {frames(3.3), ten, ctl}}, 3.0, 4.0, b6.first,
+                           b6.second);
+        std::printf("   EQ body point +6 dB, 10 points -> 4 -> 10 (600 Hz): %.2f\n", ratio);
         CHECK(ratio < 1.5);
     }
 

@@ -149,17 +149,32 @@ const ParamInfo kInfo[kParamCount] = {
     {"Treble", "Tone", "Treble", "dB", -12, 12, 0, 0.5, 1, false, "High shelf: more or less highs above its corner (0 = off)"},
     {"TrebleCorner", "Tone", "Treble corner", "Hz", 3000, 16000, 8000, 100, 0, false, "Where the treble shelf starts"},
     {"Low", "Tone", "Low", "dB", -12, 12, 0, 0.5, 1, false,
-     "Bell around its frequency, between the bass and the low-mid: kick and body; in use when the loudness preset's "
-     "MB Compressor has 6 or 7 bands (0 = off)"},
+     "Bell around its frequency, between the bass and the low-mid: kick and body; in use with 6 to 10 points "
+     "(0 = off)"},
     {"LowFrequency", "Tone", "Low frequency", "Hz", 60, 500, 180, 5, 0, false, "Centre of the low bell"},
     {"Mid", "Tone", "Mid", "dB", -12, 12, 0, 0.5, 1, false,
      "Bell around its frequency, between the low-mid and the presence: the body of voices and instruments; in use "
-     "when the loudness preset's MB Compressor has 5, 6 or 7 bands (0 = off)"},
+     "with 5 to 10 points (0 = off)"},
     {"MidFrequency", "Tone", "Mid frequency", "Hz", 400, 2500, 1000, 10, 0, false, "Centre of the mid bell"},
     {"High", "Tone", "High", "dB", -12, 12, 0, 0.5, 1, false,
-     "Bell around its frequency, between the presence and the treble: hi-hats, sibilance, edge; in use when the "
-     "loudness preset's MB Compressor has 7 bands (0 = off)"},
+     "Bell around its frequency, between the presence and the treble: hi-hats, sibilance, edge; in use with 7 to "
+     "10 points (0 = off)"},
     {"HighFrequency", "Tone", "High frequency", "Hz", 2500, 12000, 5000, 100, 0, false, "Centre of the high bell"},
+    {"ToneBands", "Tone", "Bands", "", 3, 10, 3, 1, 0, false,
+     "How many points the EQ has: MB = as many as the loudness preset's MB Compressor has bands (at least 4), or a "
+     "fixed 4 to 10"},
+    {"Air", "Tone", "Air", "dB", -12, 12, 0, 0.5, 1, false,
+     "Bell around its frequency, above the treble's corner: shine and air; in use with 8 to 10 points (0 = off)"},
+    {"AirFrequency", "Tone", "Air frequency", "Hz", 8000, 18000, 12000, 100, 0, false, "Centre of the air bell"},
+    {"Body", "Tone", "Body", "dB", -12, 12, 0, 0.5, 1, false,
+     "Bell around its frequency, between the low-mid and the mid: warmth and fullness of voices and instruments; in "
+     "use with 9 or 10 points (0 = off)"},
+    {"BodyFrequency", "Tone", "Body frequency", "Hz", 300, 1500, 600, 10, 0, false, "Centre of the body bell"},
+    {"UpperMid", "Tone", "Upper-mid", "dB", -12, 12, 0, 0.5, 1, false,
+     "Bell around its frequency, between the mid and the presence: nasal or honky tones, the bite of guitars; in "
+     "use with 10 points (0 = off)"},
+    {"UpperMidFrequency", "Tone", "Upper-mid frequency", "Hz", 900, 4000, 1800, 10, 0, false,
+     "Centre of the upper-mid bell"},
     {"AutoTone", "Auto tone", "Amount", "%", 0, 100, 0, 5, 0, false,
      "Pulls each song's balance (bass, low-mid, presence, treble against the mids) towards that of late-80s dance "
      "and pop productions: a thin old recording gets more bass, a dull one more highs (0 = off)"},
@@ -460,6 +475,9 @@ void enforceSplits(PresetValues& v, int changed) {
 void enforceNoiseSplits(PresetValues& v, int changed) { enforceSplitsAt(v, pNoiseSplit1, kNoiseSplits, changed); }
 
 int tonePointCount(const PresetValues& v) {
+    const double own = v[pToneBands];
+    if (own >= kToneMbRule + 0.5) // a fixed count (NaN fails the test: "MB")
+        return own >= kTonePoints - 0.5 ? kTonePoints : static_cast<int>(std::lround(std::max(4.0, own)));
     const double b = v[pDensBands];
     if (!(b > 4.5)) return 4; // NaN too
     return b >= 6.5 ? 7 : b >= 5.5 ? 6 : 5;
@@ -545,6 +563,7 @@ void normaliseValues(PresetValues& v) {
         if (info.isSwitch) x = x >= 0.5 ? 1.0 : 0.0;
     }
     v[pDensBands] = std::round(v[pDensBands]);
+    v[pToneBands] = std::round(v[pToneBands]);
     v[pNoiseBands] = v[pNoiseBands] >= 2.5 ? kNoiseBands : 1; // 1 or 4, nothing between
     if (v[pCompSideHpf] > 0 && v[pCompSideHpf] < 40) v[pCompSideHpf] = 40;
     if (v[pCompMakeup] < 0) v[pCompMakeup] = -1;

@@ -60,8 +60,8 @@ back starts at the right gain). Five shipped loudness presets go from easy liste
 own loudness presets can be saved, renamed and deleted.
 
 Besides its loudness preset each deck has an **EQ**: the tone of the music, kept apart from its loudness - bass, low-mid,
-presence and treble controls (and a mid, low and high bell when the loudness preset's MB Compressor has 5, 6 or 7
-bands), an automatic tone correction that pulls each song's balance towards that of modern
+presence and treble controls (and up to six more bells - low, body, mid, upper-mid, high, air: as many points as the
+loudness preset's MB Compressor has bands, or a count of the EQ's own up to ten), an automatic tone correction that pulls each song's balance towards that of modern
 productions (a thin old record gets more bass, a dull one more highs), a sub-bass generator (an octave under the
 bass) and a contour for quiet listening. The leveller keeps the loudness on target, so an EQ changes
 only the balance. Nine shipped EQs (Neutral, Warm, Bass+, Less mid, Bright, Vocal, Oldies, Auto, Quiet); own
@@ -85,7 +85,7 @@ window its two parts are chosen and edited, and own sounds are saved, renamed an
   gain over the level of the live audio, the noise reduction's bands with their levels against its threshold, the
   compressor's curve, the bands over the spectrum, the highs the de-esser hears, the width over the frequency, the
   peaks the limiter cuts, attack, release - in which their values are set by dragging), an EQ window (the tone as a
-  curve with four to seven points to drag - as many as the MB Compressor has bands, at least four -, the auto tone's corrections over the last minute), tooltips on every control (they can be switched off), windows that open where they were left, and
+  curve with four to ten points to drag - as many as the MB Compressor has bands, or a count of its own -, the auto tone's corrections over the last minute), tooltips on every control (they can be switched off), windows that open where they were left, and
   the Setup window (audio API - ASIO, WASAPI shared or exclusive, DirectSound, MME -; for ASIO the driver and channel
   pairs, for the others each deck's input and output device; sample rate, buffer size, the option to give both
   decks the same loudness preset, start / stop, a lamp per device that shows whether it is there, two fallback

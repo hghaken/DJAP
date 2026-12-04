@@ -186,8 +186,9 @@ const StageSound kStageSound[] = {
      L"A fixed EQ on top of the loudness preset. Bass and treble are shelves: more bass gives warmth and weight, less tightens "
      L"a boomy mix; more treble gives clarity and air, less softens a harsh or noisy recording. Low-mid is the boom "
      L"and mud area (take some out for a cleaner sound); presence is where voices and leads sit (up = forward and "
-     L"clear, down = softer, further back). With 5, 6 or 7 bands in the loudness preset's MB Compressor the EQ has as "
-     L"many points: the mid (1 kHz), then the low (180 Hz), then the high (5 kHz) come in - with fewer bands they "
+     L"clear, down = softer, further back). Bands sets how many points the EQ has: MB as many as the loudness "
+     L"preset's MB Compressor has bands (at least 4), or a fixed 4 to 10 - the mid (1 kHz), then the low (180 Hz), "
+     L"the high (5 kHz), the air (12 kHz), the body (600 Hz) and the upper-mid (1.8 kHz) come in; with fewer they "
      L"keep their values and are silent. The leveller keeps the loudness, so only the balance changes."},
     {"Auto tone",
      L"Listens to each song and pulls its balance towards that of a well-balanced production: a thin old record gets "
@@ -297,13 +298,15 @@ std::wstring describe(const Preset& p, PresetKind kind) {
     std::wstring s;
     auto add = [&](const std::wstring& part) { s += (s.empty() ? L"" : L", ") + part; };
     if (kind == PresetKind::Colour) {
-        static const wchar_t* const kTone[kTonePoints] = {L"bass ", L"low ",  L"low-mid ", L"mid ",
-                                                          L"presence ", L"high ", L"treble "};
+        static const wchar_t* const kTone[kTonePoints] = {L"bass ",     L"low ",      L"low-mid ", L"body ",
+                                                          L"mid ",      L"upper-mid ", L"presence ", L"high ",
+                                                          L"treble ",   L"air "};
+        wchar_t b[64];
+        if (v[pToneBands] >= kToneMbRule + 0.5) swprintf(b, 64, L"%d bands", tonePointCount(v)), add(b);
         for (int n = 0; n < kTonePoints; ++n) {
             const double db = v[static_cast<size_t>(kTonePointGain[n])];
             if (db != 0.0) add(kTone[n] + signedDb(db));
         }
-        wchar_t b[64];
         if (v[pAutoAmount] > 0) swprintf(b, 64, L"auto tone %.0f %%", v[pAutoAmount]), add(b);
         if (v[pSubAmount] > 0) swprintf(b, 64, L"sub bass %.0f %%", v[pSubAmount]), add(b);
         if (v[pLoudness] > 0) swprintf(b, 64, L"loudness %.0f %%", v[pLoudness]), add(b);

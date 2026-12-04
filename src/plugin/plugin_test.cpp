@@ -445,6 +445,71 @@ int main(int argc, char** argv) {
         // a value between the list's points (a host's automation) runs - and is reported - as the nearest point
         a.controller->setParamNormalized(ap::plugin::kLookId, 0.3);
         CHECK(a.processor->getLatencySamples() == static_cast<uint32>(ap::lookFrames(1.5, kRate)));
+        // the EQ's count: "MB" at its lowest (the MB Compressor's rule), then 4 .. 10; typed back the same way
+        const ParamID bandsId = ap::plugin::paramId(ap::pToneBands);
+        a.controller->getParamStringByValue(bandsId, 0.0, shown);
+        CHECK(shown[0] == 'M' && shown[1] == 'B' && shown[2] == 0);
+        a.controller->getParamStringByValue(bandsId, 1.0, shown);
+        CHECK(shown[0] == '1' && shown[1] == '0' && shown[2] == 0);
+        ParamValue typed = -1.0;
+        String128 mb{'M', 'B', 0};
+        CHECK(a.controller->getParamValueByString(bandsId, mb, typed) == kResultOk && typed == 0.0);
+        String128 seven{'7', 0};
+        CHECK(a.controller->getParamValueByString(bandsId, seven, typed) == kResultOk &&
+              std::fabs(typed - static_cast<double>(ap::paramPositionOf(ap::pToneBands, 7)) /
+                                    ap::paramPositions(ap::pToneBands)) < 1e-12);
+        std::printf("-- the EQ's count: \"MB\" at 0, \"10\" at 1, \"7\" typed -> %.4f\n", typed);
+        a.close();
+    }
+
+    // 4. an old project (0.1.458 and before: no ToneBands, Air, Body, Upper-mid) whose EQ is not in the settings file:
+    // the keys it does not have take their defaults - MB, 0 dB, so it sounds as it did - not this instance's values
+    // (phase 1 review, 2026-12-04)
+    {
+        Instance a;
+        CHECK(a.open(module, &host));
+        auto set = [&a](int p, double x) {
+            a.controller->setParamNormalized(ap::plugin::paramId(p), static_cast<double>(ap::paramPositionOf(p, x)) /
+                                                                         ap::paramPositions(p));
+        };
+        set(ap::pToneBands, 10); // this instance: ten points, the air up
+        set(ap::pToneAir, 6.0);
+        set(ap::pToneBody, -4.0);
+        CHECK(a.state().values[ap::pToneBands] == 10.0 && a.state().values[ap::pToneAir] == 6.0);
+        const int newKeys[] = {ap::pToneBands, ap::pToneAir, ap::pToneAirFreq, ap::pToneBody, ap::pToneBodyFreq,
+                               ap::pToneUpperMid, ap::pToneUpperMidFreq};
+        auto isNew = [&newKeys](int p) {
+            for (int k : newKeys)
+                if (k == p) return true;
+            return false;
+        };
+        MemoryStream m;
+        {
+            IBStreamer s(&m, kLittleEndian);
+            s.writeInt32(4);
+            s.writeStr8("");
+            s.writeStr8("NoSuchEQ"); // an EQ deleted since, or one of another PC
+            s.writeDouble(1.5);
+            s.writeInt8(0);
+            for (int pass = 0; pass < 2; ++pass) { // the values, then the base (version 4): the old keys only
+                if (pass == 1) {
+                    s.writeInt32(4); // oversampling
+                    s.writeInt8(0);  // mono
+                }
+                s.writeInt32(ap::kParamCount - 7);
+                for (int p = 0; p < ap::kParamCount; ++p) {
+                    if (isNew(p)) continue;
+                    s.writeStr8(ap::paramInfo(p).key);
+                    s.writeDouble(ap::paramInfo(p).def);
+                }
+            }
+        }
+        m.seek(0, IBStream::kIBSeekSet, nullptr);
+        CHECK(a.component->setState(&m) == kResultOk);
+        const State back = a.state();
+        std::printf("-- an old project with an unknown EQ: bands %.0f (3 = MB), air %+.1f dB, body %+.1f dB\n",
+                    back.values[ap::pToneBands], back.values[ap::pToneAir], back.values[ap::pToneBody]);
+        for (int k : newKeys) CHECK(back.values[static_cast<size_t>(k)] == ap::paramInfo(k).def);
         a.close();
     }
 
