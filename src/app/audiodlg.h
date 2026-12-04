@@ -17,6 +17,7 @@
 
 #include <windows.h>
 
+#include <filesystem>
 #include <functional>
 #include <future>
 #include <string>
@@ -44,6 +45,13 @@ public:
     // The countdown after each Try again for (the fallback's number, 1 or 2): "4:32" while trying, "On fallback",
     // "Trying", or empty (client, 2026-11-05; the second row 2026-11-17).
     void setRetryStatus(std::function<std::wstring(int)> f) { retryStatus_ = std::move(f); }
+    // The Factory reset button (client, 2026-12-04): after the user's yes, `run` keeps a copy of the settings file as
+    // `backup`, resets the loudness presets, EQs and sounds (Settings::factoryReset), saves, and lets every window
+    // follow; it returns an error text, empty when it was done.
+    void setFactoryReset(std::filesystem::path backup, std::function<std::wstring()> run) {
+        factoryBackup_ = std::move(backup);
+        factoryReset_ = std::move(run);
+    }
     // For the Health window: what runs (per deck: the route, the latency, the drift), with any message, and the counters.
     std::wstring healthState() const;
     std::wstring healthCounters() const;
@@ -62,6 +70,7 @@ private:
     // Starts (or, while running, restarts) the audio with the settings; asks before an exclusive open when asked to.
     bool startAudio(bool askExclusive);
     void readChoices(); // combos -> settings
+    void factoryReset(); // asks, then lets the owner reset
     void describe(std::wstring& info, std::wstring& state) const; // the driver's or the devices' line, what runs
     std::wstring messages() const;                                // a device's error, the main window's notes
     bool asio() const;
@@ -103,6 +112,9 @@ private:
     HWND oversampling_ = nullptr; // the soft clipper's and the exciter's
     HWND tooltips_ = nullptr;                                    // the switch of all tooltips
     HWND checkUpdates_ = nullptr; // the daily update check
+    HWND factory_ = nullptr, factoryText_ = nullptr; // Factory reset... and what it does
+    std::filesystem::path factoryBackup_;
+    std::function<std::wstring()> factoryReset_;
     std::wstring notes_;
     int stateLines_ = 1; // the lines the state text takes now (the Health section is as high as its text)
     std::wstring stateShown_; // the state text as set (compared whole: a text over 2048 was set again at every tick)

@@ -582,7 +582,23 @@ Right under Look-ahead and Oversampling:
   **Sound settings** Windows' Sound settings page (where Windows plays its sound, its volume). Both are Windows' own:
   DJAP changes nothing there.
 
-### 5.5 Status
+### 5.5 Factory reset
+
+Under the switches, **Factory reset...** puts the loudness presets, EQs and sounds back as they were shipped:
+
+- every shipped loudness preset and EQ gets its shipped values back, and every shipped sound (the twelve, 4.6) its
+  shipped loudness preset and EQ;
+- your own loudness presets, EQs and sounds are deleted;
+- a deck that plays one of your own sounds (or a loudness preset and EQ chosen apart) goes to Lelystad (Medium,
+  Neutral); a deck on a shipped sound keeps it, with its shipped loudness preset and EQ.
+
+Nothing else changes: the audio settings, the decks' Volume faders, Mono and Bypass, the switches and the windows'
+places stay. The plug-in keeps its own settings (9.3). DJAP asks first and names what will be deleted (*No* is the
+default button). Before the reset it keeps a copy of the settings file as it is, beside it:
+`DJAP-before-factory-reset.ini` (in `%APPDATA%\DJAP` for an installation; a later reset replaces it). To go back:
+close DJAP (right-click: *Shutdown*), delete `DJAP.ini` and rename the copy to `DJAP.ini` (chapter 13).
+
+### 5.6 Status
 
 At the bottom of the window: whether the audio runs, and a message when it could not start or the settings could not
 be saved. The latency, the drift, the counters and their graphs are in the Health window (8.3).
@@ -1518,7 +1534,9 @@ The About window shows which file is in use. DJAP saves it after every change. I
 | `[Sound <name>]` | A sound's loudness preset and EQ (`Loudness=`, `EQ=`): an own sound always (with `.Saved` where it was changed since it was saved), a shipped one only where it differs from its shipped two |
 
 To start over, close DJAP and delete (or rename) the file; DJAP starts with the shipped loudness presets and opens the Setup
-window. Back the file up to keep your own loudness presets.
+window. Back the file up to keep your own loudness presets. To start over with the loudness presets, EQs and sounds
+only, and keep the audio settings: the Setup window's **Factory reset...** (5.5) - it keeps the file as it was in
+`DJAP-before-factory-reset.ini`, beside it.
 
 Settings of versions up to 0.1.57 (which had another program name) are copied once at the first start of DJAP; the
 old file stays.

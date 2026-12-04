@@ -198,6 +198,15 @@ public:
     static int shippedSoundCount();
     static int shippedSoundIndex(const std::string& name);
     static bool shippedSoundParts(const std::string& name, std::string& loudness, std::string& eq);
+    // Factory reset (client, 2026-12-04: "a factory reset button in the Setup window: it resets ALL loudness and EQ
+    // settings, and deletes all the user's loudness and EQ settings"): every shipped loudness preset and EQ gets its
+    // shipped values back and every shipped sound its shipped parts; the user's own presets, EQs and sounds are
+    // deleted. A deck on a shipped sound keeps it, any other deck takes the default sound. Nothing else changes: the
+    // audio, the decks' volume, Mono and Bypass, the windows, the plug-in's choices.
+    void factoryReset();
+    // What a factory reset deletes: the own loudness presets, EQs and sounds.
+    int ownCount(PresetKind k) const;
+    int ownSoundCount() const;
 
     bool load(const std::filesystem::path& file);
     bool save(const std::filesystem::path& file) const;

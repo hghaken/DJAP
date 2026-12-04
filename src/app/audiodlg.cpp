@@ -24,7 +24,8 @@ const wchar_t* const kLedClass = L"APDeviceLed";
 const ULONGLONG kListEveryMs = 3000; // the devices are read again this often while the window shows
 enum Id { idDriver = 10, idOpen, idClose, idPanel, idInA, idOutA, idInB, idOutB, idRate, idBuffer, idStart, idStop,
           idApi, idExclusive, idLink, idInputs, idDecks, idFollow, idLook, idStartup, idOversampling,
-          idCheckUpdates, idTooltips, idDrift, idInPeriod, idSoundPanel, idSoundSettings, idFallback, idRetry, idFallback2, idRetry2 };
+          idCheckUpdates, idTooltips, idDrift, idInPeriod, idSoundPanel, idSoundSettings, idFallback, idRetry, idFallback2, idRetry2,
+          idFactory };
 
 const double kRates[] = {44100.0, 48000.0, 88200.0, 96000.0};
 // limiter look-ahead choices (ms; 1.5 the default). Nothing between 0 and 1.5: below about 1.3 ms the true-peak
@@ -218,13 +219,17 @@ void AudioWindow::createControls() {
     checkUpdates_ = make(L"BUTTON", L"Check GitHub for a new version once a day (installed only when you click Install "
                                     L"update)",
                          BS_AUTOCHECKBOX | WS_TABSTOP, idCheckUpdates);
+    factory_ = make(L"BUTTON", L"Factory reset...", BS_OWNERDRAW | WS_TABSTOP, idFactory);
+    factoryText_ = make(L"STATIC", L"Every loudness preset, EQ and sound back as shipped; your own ones are deleted "
+                                   L"(asks first)",
+                        SS_LEFT | SS_CENTERIMAGE | SS_NOPREFIX, 0);
     note_ = make(L"STATIC",
                  L"Opening a driver or an exclusive device takes it from other programs: DJ software on the same "
                  L"interface may lose its audio. Test first with outputs nobody hears - routing may still send them "
                  L"to speakers.",
                  SS_LEFT, 0);
 
-    for (HWND b : {open_, close_, panel_, start_, stop_, soundPanel_, soundSettings_}) theme::makeButton(b);
+    for (HWND b : {open_, close_, panel_, start_, stop_, soundPanel_, soundSettings_, factory_}) theme::makeButton(b);
     for (HWND c : {decks_, api_, inputs_, drift_, inPeriod_, driver_, inA_, outA_, inB_, outB_, rate_, buffer_, look_, oversampling_, fallback_, retry_, fallback2_, retry2_}) theme::makeCombo(c);
     tips_.create(hwnd_);
     tips_.add(decks_, L"Two decks: for DJs - deck A and deck B, each with its own input, output and loudness preset (two "
@@ -343,6 +348,11 @@ void AudioWindow::createControls() {
                              L"area, and in the About window). Nothing is downloaded or installed until you click "
                              L"Install update in the About window (right-click the main window: About DJAP...). Only "
                              L"the program's public GitHub page is asked; it learns no more than any web page.");
+    tips_.add(factory_, L"Asks first, then: every shipped loudness preset and EQ gets its shipped values back, and every "
+                        L"shipped sound its shipped loudness preset and EQ. Your own loudness presets, EQs and sounds "
+                        L"are deleted; a deck that plays one of your own sounds goes to Lelystad. The audio settings, the "
+                        L"decks' volume, Mono and Bypass and the windows stay as they are, and the plug-in keeps its "
+                        L"own settings. A copy of the settings file as it was is kept next to it.");
 }
 
 void AudioWindow::setFonts() {
@@ -353,7 +363,8 @@ void AudioWindow::setFonts() {
     font_ = CreateFontIndirectW(&ncm.lfMessageFont);
     for (HWND h : labels_) SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
     for (HWND h : {decks_, api_, inputs_, exclusive_, drift_, inPeriod_, link_, follow_, driver_, open_, close_, panel_, info_, inA_, outA_, inB_, outB_, rate_, buffer_,
-                   start_, stop_, soundPanel_, soundSettings_, state_, note_, fallback_, retry_, countdown_, fallback2_, retry2_, countdown2_, look_, oversampling_, startup_, checkUpdates_, tooltips_})
+                   start_, stop_, soundPanel_, soundSettings_, state_, note_, fallback_, retry_, countdown_, fallback2_, retry2_, countdown2_, look_, oversampling_, startup_, checkUpdates_, tooltips_,
+                   factory_, factoryText_})
         SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 }
 
@@ -463,6 +474,11 @@ void AudioWindow::layout() {
         y += h + g;
     }
     ShowWindow(labels_[12], SW_HIDE); // (the former "Updates" heading)
+    // Factory reset... with what it does beside it (client, 2026-12-04)
+    y += g;
+    MoveWindow(factory_, m + labelW + g, y, bw, h, TRUE);
+    MoveWindow(factoryText_, m + labelW + bw + 2 * g, y, W - labelW - bw - 2 * g, h, TRUE);
+    y += h + g;
     y += g;
     // the status: whether the audio runs and any message, as many lines as the text takes (refresh()); the rest of
     // the former Health section is in its own window (healthwnd.*; client, 2026-11-05)
@@ -804,7 +820,64 @@ bool AudioWindow::startAudio(bool askExclusive) {
     return ok;
 }
 
+// Factory reset...: says what goes, what each deck will play and what stays, and resets only after a yes (No is the
+// default button); then says where the copy of the old settings is.
+void AudioWindow::factoryReset() {
+    if (!factoryReset_) return;
+    // the own ones by name, per kind (at most six names, then how many more)
+    std::wstring own;
+    auto names = [&](const wchar_t* kind, const std::vector<std::string>& n) {
+        if (n.empty()) return;
+        own += L"   " + std::wstring(kind) + L": ";
+        for (size_t i = 0; i < n.size() && i < 6; ++i) own += (i ? L", " : L"") + fromUtf8(n[i]);
+        if (n.size() > 6) own += L" and " + std::to_wstring(n.size() - 6) + L" more";
+        own += L"\n";
+    };
+    for (const PresetKind k : {PresetKind::Dynamics, PresetKind::Colour}) {
+        std::vector<std::string> n;
+        for (const Preset& p : settings_.list(k))
+            if (!p.shipped) n.push_back(p.name);
+        names(k == PresetKind::Colour ? L"EQs" : L"loudness presets", n);
+    }
+    std::vector<std::string> soundNames;
+    for (const Sound& s : settings_.sounds)
+        if (!s.shipped) soundNames.push_back(s.name);
+    names(L"sounds", soundNames);
+    std::wstring q = L"Every loudness preset and EQ goes back to its shipped values, and every shipped sound to its "
+                     L"shipped loudness preset and EQ.\n\n";
+    q += own.empty() ? L"You have no loudness presets, EQs or sounds of your own: nothing is deleted.\n"
+                     : L"Deleted, for good - your own\n" + own;
+    std::wstring decks;
+    for (int d = 0; d < settings_.decks; ++d) { // a deck on an own sound (or on parts no sound holds) changes sound
+        const std::string& sound = settings_.deck[d].sound;
+        if (Settings::shippedSoundIndex(sound) >= 0) continue;
+        const std::wstring who = settings_.decks == 1 ? L"The channel" : d == 0 ? L"Deck A" : L"Deck B";
+        decks += who + (sound.empty() ? std::wstring(L" plays a loudness preset and EQ chosen apart")
+                                      : L" plays your sound \"" + fromUtf8(sound) + L"\"") +
+                 L": it goes to " + fromUtf8(Settings::kDefaultSound) + L" (Medium, Neutral).\n";
+        if (settings_.linkPresets) break; // deck B follows deck A
+    }
+    if (!decks.empty()) q += L"\n" + decks;
+    q += L"\nThe audio settings, the decks' volume, Mono and Bypass and the windows stay as they are. The plug-in "
+         L"keeps its own settings.\nA copy of the settings file as it is now is kept:\n" +
+         factoryBackup_.wstring() + L"\n\nReset now?";
+    if (placement::messageBox(hwnd_, q.c_str(), L"Factory reset", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+        return;
+    const std::wstring error = factoryReset_();
+    if (!error.empty()) {
+        placement::messageBox(hwnd_, error.c_str(), L"Factory reset", MB_OK | MB_ICONERROR);
+        return;
+    }
+    const std::wstring done = L"The loudness presets, EQs and sounds are as shipped now.\n\nThe settings as they were "
+                              L"are in:\n" + factoryBackup_.wstring();
+    placement::messageBox(hwnd_, done.c_str(), L"Factory reset", MB_OK | MB_ICONINFORMATION);
+}
+
 void AudioWindow::command(int id, int code) {
+    if (id == idFactory) {
+        if (code == BN_CLICKED) factoryReset(); // (an owner-drawn button also sends its focus changes)
+        return;
+    }
     // program-wide settings first (they never restart the audio: the decks change look-ahead with a short fade)
     if (id == idLook && code == CBN_SELCHANGE && !filling_) {
         const LPARAM i = selectedData(look_, -1);

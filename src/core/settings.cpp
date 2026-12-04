@@ -328,6 +328,23 @@ void Settings::resetSound(const std::string& name) {
         if (deck[d].sound == name) chooseSound(d, name);
 }
 
+void Settings::factoryReset() {
+    const Settings shipped; // the shipped lists with their shipped values and parts
+    presets = shipped.presets;
+    colours = shipped.colours;
+    sounds = shipped.sounds;
+    for (int d = 0; d < 2; ++d)
+        chooseSound(d, shippedSoundIndex(deck[d].sound) >= 0 ? deck[d].sound : std::string(kDefaultSound));
+}
+
+int Settings::ownCount(PresetKind k) const {
+    return static_cast<int>(std::count_if(list(k).begin(), list(k).end(), [](const Preset& p) { return !p.shipped; }));
+}
+
+int Settings::ownSoundCount() const {
+    return static_cast<int>(std::count_if(sounds.begin(), sounds.end(), [](const Sound& s) { return !s.shipped; }));
+}
+
 // The list from the quietest to the loudest output (target + output gain; DAB+ -23 .. Very Loud -10), own presets
 // among the shipped ones; equal loudness keeps its order. Not re-sorted while a value is edited: a list that moves
 // under the cursor would change what a list index means.

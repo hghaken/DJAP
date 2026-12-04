@@ -203,6 +203,30 @@ bool MainWindow::create(HINSTANCE instance, bool hidden, bool testRun) {
     Tooltips::setEnabled(settings_.showTooltips); // before the first window makes its tooltips
     audioWindow_.setTestRun(testRun);
     audioWindow_.setRetryStatus([this](int fallback) { return retryStatus(fallback); });
+    // the Setup window's Factory reset: a copy of the settings file first (beside it, the last one replaced), then the
+    // reset, saved like every change; the decks play their new sound at once and the open windows follow
+    const std::filesystem::path backup = ini_.parent_path() / (ini_.stem().wstring() + L"-before-factory-reset.ini");
+    audioWindow_.setFactoryReset(backup, [this, backup]() -> std::wstring {
+        if (!holdSaves_.empty()) return L"Nothing was reset: " + fromUtf8(holdSaves_);
+        std::error_code ec;
+        {
+            const SettingsLock lock; // not while a plug-in writes the file
+            if (std::filesystem::exists(ini_, ec))
+                std::filesystem::copy_file(ini_, backup, std::filesystem::copy_options::overwrite_existing, ec);
+        }
+        if (ec) return L"The settings file could not be copied, so nothing was reset:\n" + backup.wstring();
+        settings_.factoryReset();
+        save();
+        fillSounds(0);
+        fillSounds(1);
+        applyAll();
+        editor_.refresh(); // an own preset shown there is gone: the deck's preset in its place
+        colourEditor_.refresh();
+        soundWindow_.refresh();
+        spectrumWindow_.refresh();
+        if (!saveError_.empty()) return L"Reset, but " + fromUtf8(saveError_);
+        return {};
+    });
     if (settings_.latencyProbe) latencyProbe_.start();
     // the spectra's averaging (the spectrum window's list): both decks' meter panels and the spectrum window
     audio_.setSpectrumAverage(settings_.spectrumAverageMs[0] / 1000.0);

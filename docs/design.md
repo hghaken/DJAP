@@ -327,6 +327,21 @@ sounds may: a deck keeps the one it chose (`SoundA` names it and it holds the tw
 the first that holds them. A deck that played 0.1.371's Zwolle (Loud with Bass+) keeps playing that and shows Utrecht
 now; one that played 0.1.373's Utrecht (Medium with Auto) keeps playing that and shows Zwolle.
 
+Factory reset (client, 2026-12-04: "make a factory reset button in the Setup page. It resets ALL loudness and EQ
+settings. It also deletes all the user's Loudness and EQ settings"): the Setup window's **Factory reset...**, under the
+switches with what it does beside it. `Settings::factoryReset` takes the shipped lists whole - every shipped loudness
+preset and EQ with its shipped values, the twelve sounds with their shipped parts - so the own presets, EQs and sounds
+are gone; a deck on a shipped sound keeps it (now with its shipped parts), any other deck (an own sound, or parts
+chosen apart) takes the default sound, Lelystad. Own sounds go too: they are made of loudness presets and EQs, and an
+own sound on shipped parts would still be the user's setting. Nothing else changes - the audio, the decks' faders,
+Mono and Bypass, the switches, the windows' places, the plug-in's choices (`[Plugin]`) - and the plug-in's own
+settings file is not touched (the plug-in has no such button). The window asks first, naming the own presets, EQs and
+sounds and what each deck will play (No is the default button). The main window then copies the settings file to
+`<name>-before-factory-reset.ini` beside it (under the settings lock; a later reset replaces it; a copy that fails
+resets nothing), resets, saves the usual way (`saveMerged`: the own ones deleted since `base` leave the file), and lets
+the decks and the open loudness, EQ, Sound and spectrum windows follow (a window that showed a deleted preset shows
+the deck's, its title too - `EditWindow::refresh` now goes through `select`). `settings_test` "factory reset".
+
 ## 4. True-peak detection in the limiter
 
 The handbook records that a 4x / 16-tap detector let full-band noise through by ~1.4 dB (fault 25). Plan: 8x
@@ -1114,7 +1129,8 @@ window's check box. Per-driver DPC / ISR times (kernel ETW, administrator rights
 Setup window (`audiodlg`; client 2026-10-25: "all settings in one window, no Audio / Help menus; a right-click on the main window: Exit and Setup" - the main window has no menu bar, a right-click anywhere on it opens Setup... / Shutdown (called Exit until 2026-10-26); the window was the Audio window): limiter look-ahead (0..5 ms, both decks), start with Windows (a check box; greyed in test runs), and the audio API (client 2026-10-27: Start / Stop right under
 Look-ahead / Oversampling, the switches below them - the daily update check among them, without a heading - and a
 status at the bottom: whether the audio runs and any message, as high as its lines; until 2026-11-05 a Health section,
-now the Health window, below) and, for WASAPI, the exclusive switch. ASIO:
+now the Health window, below; between the switches and the status since 2026-12-04 Factory reset..., 3.4) and, for
+WASAPI, the exclusive switch. ASIO:
 "Deck inputs" (ASIO input pairs, or WASAPI / DirectSound / MME devices, 6.1), the driver (installed drivers from the
 registry), Open /
 Close driver (opening asks first: it takes the interface from other programs), Control panel, the input and

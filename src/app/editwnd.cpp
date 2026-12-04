@@ -476,7 +476,10 @@ void EditWindow::tick() {
 
 void EditWindow::refresh() {
     if (!hwnd_) return;
-    if (!settings_.find(current_, kind_)) current_ = used(deck_);
+    if (!settings_.find(current_, kind_)) { // the preset shown is gone (deleted elsewhere, a factory reset): the
+        select(used(deck_));                // deck's in its place, its name in the title too
+        return;
+    }
     fillPresets();
     showRows();
     updateRows();

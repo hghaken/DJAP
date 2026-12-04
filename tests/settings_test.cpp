@@ -1227,10 +1227,78 @@ void coupled() {
     }
 }
 
+// The Setup window's Factory reset: the shipped presets, EQs and sounds as shipped, the own ones gone from the
+// settings and from the file (saved as the program saves), the decks on a shipped sound, everything else as it was.
+void factoryReset(const fs::path& dir) {
+    std::printf("-- factory reset: loudness presets, EQs and sounds as shipped, own ones deleted\n");
+    Settings s;
+    std::string err;
+    PresetValues mine = s.valuesOf("Medium");
+    mine[pTarget] = -12.0;
+    CHECK(s.saveAs("Mine", mine, err));
+    PresetValues myEq = s.colourValuesOf("Neutral");
+    myEq[pToneBass] = 4.0;
+    CHECK(s.saveAs("My EQ", myEq, err, PresetKind::Colour));
+    CHECK(s.saveSoundAs("Feest", "Mine", "My EQ", err));
+    s.find("Loud")->values[pTarget] = -11.0;               // a shipped preset changed
+    s.find("Warm", PresetKind::Colour)->values[pToneBass] = 5.0; // a shipped EQ changed
+    s.setSoundPart("Zwolle", PresetKind::Dynamics, "Loud"); // a shipped sound's part changed
+    CHECK(s.chooseSound(0, "Feest") && s.chooseSound(1, "Zwolle"));
+    s.deck[0].gainL = -6.0;
+    s.deck[0].gainLink = false;
+    s.deck[1].mono = true;
+    s.deck[1].processing = false;
+    s.api = "WASAPI";
+    s.outDevice[0] = "Speakers";
+    s.windows["Setup"] = WindowPlace{10, 20, 600, 500, false};
+    s.snapToBands = true;
+    CHECK(s.ownCount(PresetKind::Dynamics) == 1 && s.ownCount(PresetKind::Colour) == 1 && s.ownSoundCount() == 1);
+
+    const fs::path file = dir / "factory.ini";
+    CHECK(s.save(file));
+    Settings program, base;
+    CHECK(program.load(file) && base.load(file));
+    const std::string before = program.toText();
+    program.factoryReset();
+    CHECK(program.saveMerged(file, base, Settings::SaveRole::Owner));
+    Settings after;
+    CHECK(after.load(file));
+    for (const Settings* x : {&program, &after}) {
+        CHECK(x->ownCount(PresetKind::Dynamics) == 0 && x->ownCount(PresetKind::Colour) == 0 && x->ownSoundCount() == 0);
+        CHECK(!x->find("Mine") && !x->find("My EQ", PresetKind::Colour) && !x->findSound("Feest"));
+        CHECK(x->presets.size() == Settings().presets.size() && x->colours.size() == Settings().colours.size());
+        CHECK(x->sounds.size() == static_cast<size_t>(Settings::shippedSoundCount()));
+        for (const Preset& p : x->presets) CHECK(p.values == Settings::shippedValues(p.name, PresetKind::Dynamics));
+        for (const Preset& p : x->colours) CHECK(p.values == Settings::shippedValues(p.name, PresetKind::Colour));
+        for (const Sound& snd : x->sounds) {
+            std::string l, e;
+            CHECK(Settings::shippedSoundParts(snd.name, l, e) && snd.loudness == l && snd.eq == e);
+        }
+        // deck A was on an own sound: the default one; deck B keeps its shipped sound, with its shipped parts
+        CHECK(x->deck[0].sound == "Lelystad" && x->deck[0].preset == "Medium" && x->deck[0].colour == "Neutral");
+        CHECK(x->deck[1].sound == "Zwolle" && x->deck[1].preset == "Medium" && x->deck[1].colour == "Auto");
+        // the rest stays
+        CHECK(x->deck[0].gainL == -6.0 && !x->deck[0].gainLink && x->deck[1].mono && !x->deck[1].processing);
+        CHECK(x->api == "WASAPI" && x->outDevice[0] == "Speakers" && x->snapToBands);
+        CHECK(x->windows.count("Setup") && x->windows.at("Setup") == (WindowPlace{10, 20, 600, 500, false}));
+    }
+    const std::string text = after.toText();
+    CHECK(text.find("[Preset Mine]") == std::string::npos && text.find("[Colour My EQ]") == std::string::npos);
+    CHECK(text.find("\n[Sound ") == std::string::npos && text.find("-11") == std::string::npos);
+    CHECK(text != before);
+    // the same with nothing of the user's: nothing to delete, nothing changes
+    Settings plain;
+    const std::string plainText = plain.toText();
+    CHECK(plain.ownCount(PresetKind::Dynamics) == 0 && plain.ownSoundCount() == 0);
+    plain.factoryReset();
+    CHECK(plain.toText() == plainText);
+}
+
 int main() {
     const fs::path dir = tempDir();
     defaults();
     sounds(dir);
+    factoryReset(dir);
     savedValues(dir);
     positions();
     coupled();
