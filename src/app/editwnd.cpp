@@ -192,9 +192,9 @@ const StageSound kStageSound[] = {
      L"keep their values and are silent. The leveller keeps the loudness, so only the balance changes."},
     {"Auto tone",
      L"Listens to each song and pulls its balance towards that of a well-balanced production: a thin old record gets "
-     L"more bass, a dull one more highs, a boomy one less low end. Amount sets how far it pulls, maximum how much it "
-     L"may change a band, time how quickly it settles on a new song. It holds during breakdowns and fades, so a "
-     L"quiet part does not change the sound."},
+     L"more bass, a dull one more highs, a boomy one less low end. It corrects every EQ point in use (the Tone tab's "
+     L"Bands). Amount sets how far it pulls, maximum how much it may change a point, time how quickly it settles on a "
+     L"new song. It holds during breakdowns and fades, so a quiet part does not change the sound."},
     {"Sub bass",
      L"Adds a tone an octave below the bass: deep bass a recording does not have (many records from the 60s and 70s "
      L"were cut without it). It is felt more than heard on large speakers and is nearly inaudible on small ones. Use "
@@ -266,7 +266,7 @@ const StageSound kShippedSound[] = {
      L"bass and treble get +1 dB."},
     {"Auto",
      L"Only the auto tone, at 100 %: each song is pulled towards a well-balanced production - a thin record gets more "
-     L"bass, a dull one more highs, a boomy one less low end - by up to 6 dB (treble 3 dB)."},
+     L"bass, a dull one more highs, a boomy one less low end - by up to 6 dB (treble and air 3 dB)."},
     {"Quiet",
      L"For listening at a low volume: the contour at 60 % adds deep bass (about +5 dB) and highs (about "
      L"+2.5 dB), so the music stays full when it plays softly."},

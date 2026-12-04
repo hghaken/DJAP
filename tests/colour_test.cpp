@@ -176,7 +176,8 @@ void autoTone() {
             l = r = thin[i];
             p.process(c, l, r);
         }
-        CHECK_NEAR(p.correctionDb(0), before, 1e-9);
+        // (the points' shared fit still settles the last of its lag behind the moving measurement: well under 0.01 dB)
+        CHECK_NEAR(p.correctionDb(0), before, 0.01);
     }
 }
 
@@ -371,11 +372,208 @@ void curve() {
         worst = std::max(worst, std::fabs(want - got));
     }
     CHECK(worst < 0.05);
+    // the same with all ten points (the three bells of phase 1 among the others)
+    v[pToneBands] = kTonePoints;
+    v[pToneBody] = -3;
+    v[pToneBodyFreq] = 650;
+    v[pToneUpperMid] = 2.5;
+    v[pToneUpperMidFreq] = 1800;
+    v[pToneAir] = 3;
+    v[pToneAirFreq] = 13000;
+    worst = 0;
+    for (double f : {40.0, 100.0, 250.0, 400.0, 650.0, 1000.0, 1800.0, 2500.0, 6000.0, 12000.0, 18000.0}) {
+        const double want = colourCurveDb(v, nullptr, fs, f), got = gainAt(v, f);
+        std::printf("   ten points %6.0f Hz: curve %+6.2f dB, processing %+6.2f dB\n", f, want, got);
+        worst = std::max(worst, std::fabs(want - got));
+    }
+    CHECK(worst < 0.05);
     PresetValues flat = allOff();
     CHECK_NEAR(colourCurveDb(flat, nullptr, fs, 1000), 0.0, 1e-12);
-    const double autoDb[4] = {3, 0, 0, 0}; // the auto tone's bass correction adds to the bass section
+    double autoDb[kTonePoints] = {3}; // by point: the auto tone's bass correction adds to the bass section
     flat[pToneBassFreq] = 100;
     CHECK_NEAR(colourCurveDb(flat, autoDb, fs, 20), 3.0, 0.1);
+    autoDb[0] = 0;
+    autoDb[3] = 3; // the body's: heard only while the body is in use
+    CHECK_NEAR(colourCurveDb(flat, autoDb, fs, 600), 0.0, 1e-12);
+    flat[pToneBands] = kTonePoints;
+    CHECK_NEAR(colourCurveDb(flat, autoDb, fs, 600), 3.0, 0.01);
+}
+
+// The auto tone on every point in use (phase 2). Ten measuring bands; each point reads the error - the reference minus
+// the song's balance - on a straight line in log frequency through the bands, at its own frequency: a bell at its
+// centre, the bass shelf at 0.6 x its corner, the treble shelf at 1.25 x (bass 100 Hz reads 60 Hz, treble 8 kHz reads
+// 10 kHz, as in 0.1.458). Treble and air get half the maximum.
+double autoReadHz(const PresetValues& v, int n) {
+    const double hz = v[static_cast<size_t>(kTonePointFreq[n])];
+    return kTonePointGain[n] == pToneBass ? 0.6 * hz : kTonePointGain[n] == pToneTreble ? 1.25 * hz : hz;
+}
+double autoMaxOf(int n, double max) {
+    return kTonePointGain[n] == pToneTreble || kTonePointGain[n] == pToneAir ? 0.5 * max : max;
+}
+
+// Runs a processor with values v over x (not held; fast for the first 6 s, as a new song).
+void runAuto(ColourProcessor& p, const ColourConfig& c, const Buffer& x) {
+    double l = 0, r = 0;
+    for (size_t i = 0; i < x.size(); ++i) {
+        if (i % kControlBlock == 0) p.control(c, false, i < frames(6.0));
+        p.measure(x[i]);
+        l = r = x[i];
+        p.process(c, l, r);
+    }
+}
+
+void autoToneEveryPoint() {
+    std::printf("-- auto tone on every point in use\n");
+    // the bands: 0.1.458's five keep their places and reference values; 1 kHz is the anchor
+    const double oldHz[] = {60, 250, 1000, 3000, 10000}, oldRef[] = {5.9, 3.4, 0.0, -1.5, -5.2};
+    CHECK(kToneBands == 10);
+    for (int k = 0; k < 5; ++k) CHECK(kToneBandHz[2 * k] == oldHz[k] && kToneReference[2 * k] == oldRef[k]);
+    CHECK(kToneBandHz[kToneAnchor] == 1000.0 && kToneReference[kToneAnchor] == 0.0);
+    for (int b = 1; b < kToneBands; ++b) CHECK(kToneBandHz[b] > kToneBandHz[b - 1]);
+    // the five between them, calibrated as the five were: the median of the same eight late-80s productions
+    // (DJAPCmd --tone on copies, 2026-12-04; the five old bands came out as before: 5.9 / 3.35 / -1.5 / -5.2)
+    const double newHz[] = {125, 500, 2000, 5000, 16000}, newRef[] = {5.5, 1.4, -0.8, -2.9, -10.8};
+    for (int k = 0; k < 5; ++k) CHECK(kToneBandHz[2 * k + 1] == newHz[k] && kToneReference[2 * k + 1] == newRef[k]);
+    for (int b = 1; b < kToneBands; ++b) CHECK(kToneReference[b] < kToneReference[b - 1]); // falls towards the top
+    // the help texts (and the ini comments made from them) say what it corrects now: every point, treble and air half
+    CHECK(std::strstr(paramInfo(pAutoAmount).help, "every EQ point in use") != nullptr);
+    CHECK(std::strstr(paramInfo(pAutoMax).help, "treble and air: half") != nullptr);
+    // the line: exact at each band, straight in log frequency between them, held beyond the ends
+    double line[kToneBands];
+    for (int b = 0; b < kToneBands; ++b) line[b] = (b % 3) * 2.5 - b * 0.7;
+    for (int b = 0; b < kToneBands; ++b) CHECK_NEAR(toneErrorAt(line, kToneBandHz[b]), line[b], 1e-12);
+    for (int b = 0; b + 1 < kToneBands; ++b)
+        CHECK_NEAR(toneErrorAt(line, std::sqrt(kToneBandHz[b] * kToneBandHz[b + 1])), 0.5 * (line[b] + line[b + 1]), 1e-9);
+    CHECK_NEAR(toneErrorAt(line, 20.0), line[0], 1e-12);
+    CHECK_NEAR(toneErrorAt(line, 20000.0), line[kToneBands - 1], 1e-12);
+
+    const double ctrlRate = fs / kControlBlock;
+    PresetValues v = allOff();
+    v[pToneBands] = kTonePoints; // all ten in use
+    v[pAutoAmount] = 100;
+    v[pAutoMax] = 9;
+    v[pAutoTime] = 10;
+    const ColourConfig c = makeColourConfig(v, fs, ctrlRate);
+    // noise with a known tilt in constant-Q bands: white rises 3 dB per octave, pink is flat
+    struct Tilt {
+        const char* name;
+        double perOctave;
+        Buffer x;
+    };
+    const Tilt tilts[] = {{"white", 3.0, sig::whiteNoise(fs, 20.0, 0.3, 11)}, {"pink", 0.0, sig::pinkNoise(fs, 20.0, 0.1, 12)}};
+    for (const Tilt& t : tilts) {
+        ColourProcessor p;
+        p.prepare(fs);
+        p.reset(c);
+        runAuto(p, c, t.x);
+        // the bands as measured over the whole noise: up to 2 kHz its known tilt. Above, the band-passes (constant
+        // digital Q) narrow towards Nyquist - white noise reads 0.6 dB low at 3 kHz and 2.7 dB at 10 kHz, as in
+        // 0.1.458; the reference is measured with the same filters, so on music it cancels.
+        double bal[kToneBands], err[kToneBands];
+        toneBalance(t.x.data(), t.x.size(), fs, bal);
+        std::printf("   %s noise, bands:", t.name);
+        for (int b = 0; b < kToneBands; ++b) {
+            err[b] = kToneReference[b] - bal[b];
+            const double tilt = t.perOctave * std::log2(kToneBandHz[b] / 1000.0);
+            std::printf(" %.0f %+.1f (%+.1f)", kToneBandHz[b], bal[b], tilt);
+            if (kToneBandHz[b] <= 2000.0) CHECK_NEAR(bal[b], tilt, 0.5);
+        }
+        std::printf("\n   %s noise, every point's want (expected):", t.name);
+        double before[kTonePoints];
+        for (int n = 0; n < kTonePoints; ++n) {
+            const double hz = autoReadHz(v, n), want = toneErrorAt(err, hz);
+            std::printf(" %.0f Hz %+.1f (%+.1f)", hz, p.wantDb(n), want);
+            CHECK_NEAR(p.wantDb(n), want, 0.3);
+            // the gains themselves are fitted together (autoToneShared): here only their maximum
+            CHECK(std::fabs(p.correctionDb(n)) <= autoMaxOf(n, 9.0) + 1e-12);
+            before[n] = p.correctionDb(n);
+        }
+        std::printf("\n");
+        // silence after it, not even held: every correction stays finite where it was
+        runAuto(p, c, Buffer(frames(10.0), 0.0f));
+        for (int n = 0; n < kTonePoints; ++n) {
+            CHECK(std::isfinite(p.wantDb(n)) && std::isfinite(p.correctionDb(n)));
+            CHECK_NEAR(p.correctionDb(n), before[n], 0.5);
+        }
+        CHECK(p.finite());
+    }
+    // points out of use (MB with a 4-band loudness preset: the four) get no correction
+    {
+        PresetValues four = v;
+        four[pToneBands] = kToneMbRule;
+        four[pDensBands] = 4;
+        const ColourConfig c4 = makeColourConfig(four, fs, ctrlRate);
+        ColourProcessor p;
+        p.prepare(fs);
+        p.reset(c4);
+        runAuto(p, c4, tilts[0].x);
+        for (int n = 0; n < kTonePoints; ++n) {
+            const bool on = tonePointOn(four, n);
+            if (!on) CHECK(p.correctionDb(n) == 0.0 && p.wantDb(n) == 0.0);
+            else CHECK(std::fabs(p.wantDb(n)) > 0.1);
+        }
+    }
+    // one band all but empty - a 1 kHz tone alone: every correction finite and within its maximum
+    {
+        ColourProcessor p;
+        p.prepare(fs);
+        p.reset(c);
+        runAuto(p, c, sig::sine(fs, 1000, -20, 10.0));
+        for (int n = 0; n < kTonePoints; ++n) {
+            CHECK(std::isfinite(p.wantDb(n)));
+            CHECK(std::fabs(p.correctionDb(n)) <= autoMaxOf(n, 9.0) + 1e-12);
+        }
+        CHECK(p.finite());
+    }
+}
+
+// The points share the correction (review of phase 2): neighbouring bells overlap (Q 0.9), so each point at its own
+// want would add up to about twice the correction between them. The points' gains are fitted together: at each point's
+// read frequency the EQ's summed correction is what that point alone would give with its own clamped want - and with
+// four points, which hardly overlap, each still gets about its own want.
+void autoToneShared() {
+    std::printf("-- auto tone shared between overlapping points\n");
+    const double ctrlRate = fs / kControlBlock;
+    const Buffer white = sig::whiteNoise(fs, 20.0, 0.3, 21), pink = sig::pinkNoise(fs, 20.0, 0.1, 22);
+    for (int count : {4, 7, 10}) {
+        PresetValues v = allOff();
+        v[pToneBands] = count;
+        v[pAutoAmount] = 100;
+        v[pAutoMax] = 6;
+        v[pAutoTime] = 10;
+        const ColourConfig c = makeColourConfig(v, fs, ctrlRate);
+        double worst = 0.0, sum2 = 0.0, own = 0.0;
+        int k = 0;
+        for (const Buffer* x : {&white, &pink}) {
+            ColourProcessor p;
+            p.prepare(fs);
+            p.reset(c);
+            runAuto(p, c, *x);
+            double corr[kTonePoints];
+            for (int n = 0; n < kTonePoints; ++n) corr[n] = p.correctionDb(n);
+            for (int n = 0; n < kTonePoints; ++n) {
+                if (!tonePointOn(v, n)) continue;
+                const double max = autoMaxOf(n, 6.0), w = std::max(-max, std::min(max, p.wantDb(n)));
+                double alone[kTonePoints] = {};
+                alone[n] = w;
+                const double hz = autoReadHz(v, n), aim = colourCurveDb(v, alone, fs, hz),
+                             got = colourCurveDb(v, corr, fs, hz);
+                CHECK(std::fabs(corr[n]) <= max + 1e-12);
+                worst = std::max(worst, std::fabs(got - aim));
+                sum2 += (got - aim) * (got - aim);
+                own = std::max(own, std::fabs(corr[n] - w));
+                ++k;
+            }
+        }
+        const double rms = std::sqrt(sum2 / k);
+        std::printf("   %2d points: summed correction against each point's own, rms %.2f dB, worst %.2f dB; largest "
+                    "|gain - own want| %.2f dB\n", count, rms, worst, own);
+        CHECK(rms < 0.25);
+        CHECK(worst < 0.75);
+        // the four hardly overlap: about as before (0.6 dB at most on white noise, whose bass wants +18 dB: the bass
+        // shelf's +6 dB reaches the low-mid)
+        if (count == 4) CHECK(own < 0.75);
+    }
 }
 
 } // namespace
@@ -387,5 +585,7 @@ int main() {
     pointsInUse();
     ownCount();
     curve();
+    autoToneEveryPoint();
+    autoToneShared();
     return test::finish("colour_test");
 }

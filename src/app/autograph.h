@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The graphs of the EQ window's Auto tone tab (client, 2026-11-14: "make these graphical too"): four panels in one
 // strip (graphstrip.h) -
-//   the corrections of the last 60 s, a line per tone section (bass, low-mid, presence, treble; the spectrum
-//     window's colours), with the maximum as lines above and under them;
-//   the amount: the correction against how far the song is from the reference in that section - a slope, cut off
-//     at the maximum -, with each section where it is now;
+//   the corrections of the last 60 s, a line per EQ point in use (bass .. air, params.h tonePointOn; the spectrum
+//     window's colours, spectrumdraw.h nodeColour), with the maximum as lines above and under them;
+//   the amount: the correction against how far the song is from the reference at that point - a slope, cut off
+//     at the maximum (treble and air: half) -, with each point in use where it is now;
 //   the time: how fast the correction follows a change in the song's balance;
 //   the correction now as an EQ curve.
 #pragma once

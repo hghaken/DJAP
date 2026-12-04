@@ -198,8 +198,8 @@ struct MeterRecord {
     float noiseIn[kNoiseBands] = {-120, -120, -120, -120}; // each band's detector level at the record's end (the
                                                            // scale of the noise threshold; -120: not running)
     float densityDb[kMaxBands] = {};   // density band gains (dynamic part)
-    float autoToneDb[4] = {};          // the auto tone's corrections now: bass, low-mid, presence, treble
-    float autoToneWant[4] = {};        // what they would be at 100 % and no maximum: the reference - the song's balance
+    float autoToneDb[kTonePoints] = {};   // the auto tone's corrections now, per EQ point (0 bass .. 9 air; 0 out of use)
+    float autoToneWant[kTonePoints] = {}; // the same at 100 % and no maximum: the reference - the song's balance
     float deEsserDb = 0;               // largest de-esser reduction
     float deEsserIn = -120;            // de-esser detector level at the record's end (the scale of its threshold;
                                        // -120: not running)

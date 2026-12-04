@@ -352,10 +352,10 @@ void ToneGraphs::paintLive(HDC dc) {
     blendLayer(dc, RECT{static_cast<LONG>(q.l) - px(12), static_cast<LONG>(q.t) - px(12) - textH_,
                         static_cast<LONG>(q.r) + px(12), static_cast<LONG>(q.b) + px(12)});
     bool moves = false;
-    double autoDb[4] = {}; // the auto tone corrects the four sections of every band count
-    for (int s = 0; s < 4 && m && playing; ++s) {
-        autoDb[s] = m->autoToneDb[s];
-        moves = moves || std::fabs(autoDb[s]) > 0.05;
+    double autoDb[kTonePoints] = {}; // the auto tone corrects every point in use
+    for (int n = 0; n < kTonePoints && m && playing; ++n) {
+        autoDb[n] = m->autoToneDb[n];
+        moves = moves || std::fabs(autoDb[n]) > 0.05;
     }
     if (moves) {
         const int saved = clip(dc, q);

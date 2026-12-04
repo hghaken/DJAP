@@ -539,7 +539,7 @@ void PluginView::meters() {
     data.specOut = an.specOut.points();
     for (int k = 0; k < kMaxSplits; ++k) data.splits[k] = v[static_cast<size_t>(pDensSplit1 + k)];
     data.colourValues = v;
-    for (int k = 0; k < 4; ++k) data.autoDb[k] = data.m.autoToneDb[k];
+    for (int k = 0; k < kTonePoints; ++k) data.autoDb[k] = data.m.autoToneDb[k];
     data.fs = plugin_->active() && plugin_->sampleRate() > 0 ? plugin_->sampleRate() : 48000.0;
     setMeterView(meter_, data);
 }

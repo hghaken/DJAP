@@ -412,20 +412,48 @@ ramp below 1). A section that has arrived at 0 dB is skipped and its state clear
 
 Pulls each song's spectral balance towards a reference:
 
-1. Five band-passes (Q 1) at 60, 250, 1000, 3000 and 10000 Hz measure the deck's input (mono, after the input
-   gain) and keep a long-term power average per band (time 2..60 s, default 10 s; 1.5 s during the first 6 s of a
-   song so a new song is corrected soon).
-2. The *balance* of a band is its level against the 1 kHz band.
-3. The correction of the bass, low-mid, presence and treble sections is
-   `clamp((reference - balance) x amount, +-maximum)`, added to the section's own gain. The treble gets half the
-   maximum: the top of an old recording is often its hiss.
-4. The averages and the correction hold while the deck is quiet or falling (the leveller's rules), so a breakdown or
+1. Ten band-passes (Q 1) at 60, 125, 250, 500, 1000, 2000, 3000, 5000, 10000 and 16000 Hz measure the deck's input
+   (mono, after the input gain) and keep a long-term power average per band (time 2..60 s, default 10 s; 1.5 s during
+   the first 6 s of a song so a new song is corrected soon).
+2. The *balance* of a band is its level against the 1 kHz band; its *error* is the reference minus the balance.
+3. Every EQ point in use (four to ten, 5.1) reads the error at its own frequency on a straight line through the ten
+   bands (in log frequency; below 60 Hz and above 16 kHz the end band's error): a bell at its centre, the bass shelf
+   at 0.6 x its corner and the treble shelf at 1.25 x (at their default 100 Hz and 8 kHz exactly the 60 Hz and 10 kHz
+   bands). It wants `clamp(error x amount, +-maximum)`. Treble and air get half the maximum: the top of an old
+   recording is often its hiss. The mid at its default 1 kHz sits on the reference band and is not corrected unless
+   it is moved; a point out of use gets no correction.
+4. Neighbouring points overlap (bells of Q 0.9 an octave or less apart), so each point at its own want would add up
+   to about twice the correction between them. The points' gains are fitted together, by least squares: at each
+   point's read frequency the summed correction of all the points should be what that point alone would give with
+   its own want; each gain is pulled lightly (weight 0.05) towards its own want and kept within its maximum. It is
+   solved by projected coordinate descent, one sweep per control block from the gains of the block before, so it
+   follows the wants as they move. On 58 test songs at ten points the summed correction is then within 0.14 dB RMS
+   of each point's aim (worst 0.66 dB), against 1.9 dB RMS (worst 4.7 dB) with each point at its own want; with the
+   four points, which hardly overlap, each gain stays near its own want (median 0.06 dB, at most 0.6 dB). The gains
+   are added to the points' own gains.
+5. The averages and the correction hold while the deck is quiet or falling (the leveller's rules), so a breakdown or
    a fade does not turn the EQ.
 
-The reference is the median balance of a set of late-1980s dance and pop productions: +5.9 / +3.4 / 0 / -1.5 / -5.2
-dB at 60 / 250 / 1000 / 3000 / 10000 Hz. `DJAPCmd --tone` prints the balance of any file, so the reference can be
-recalibrated on other music. Measured corrections at 100 %: a 1956 rock'n'roll single +6 dB bass / +3 dB treble; a
-late-80s dance track -2.3 / +1.2 dB.
+The reference is the median balance of eight late-1980s dance and pop productions: +5.9 / +5.5 / +3.4 / +1.4 / 0 /
+-0.8 / -1.5 / -2.9 / -5.2 / -10.8 dB at the ten bands. The band-passes are bilinear designs with a constant Q, which
+narrow towards the Nyquist frequency: white noise reads 0.3 / 0.6 / 1.2 / 2.7 / 5.1 dB low at 2 / 3 / 5 / 10 /
+16 kHz at 48 kHz (0.3 / 0.6 / 1.3 / 3.0 / 5.9 dB at 44.1 kHz). The reference was measured with the same filters, so
+this cancels at 44.1 and 48 kHz, except for up to 0.8 dB between the two rates in the 16 kHz band. At 88.2 kHz and
+higher rates the top bands narrow less and read higher on music (at 96 kHz about 1 dB at 10 kHz and 2 to 3 dB at
+16 kHz), so there treble and air get up to that much less lift (within their half maximum). `DJAPCmd --tone` prints
+the balance of any file and the gains of the ten points at 100 %, so the reference can be recalibrated on other
+music.
+Measured corrections at 100 %: a 1956 rock'n'roll single +6 dB bass / +3 dB treble; a late-80s dance track -2.3 /
++1.2 dB.
+
+Up to version 0.1.466 the auto tone had five bands (60, 250, 1000, 3000, 10000 Hz) and corrected the four fixed
+points. Those five bands measure exactly as before, and bass, presence and treble at their default frequencies read
+the same bands, so they correct as before; the low-mid now reads its own 350 Hz between the 250 and 500 Hz bands
+instead of the 250 Hz band - on 58 test songs a median of -0.7 dB against before (-1.7 .. +1.2 dB). The five extra
+band-passes cost 0.03 % of one core per deck (measured with every other stage off: 0.020 % against 0.046 %); each
+point the auto tone corrects is a section that runs (about 0.025 % each). The fit adds about 0.005 % per deck, and
+about 4 microseconds to each new configuration at ten points (the plug-in designs its configuration on the audio
+thread when the host changes a value).
 
 ### 5.3 Sub bass
 
@@ -1069,7 +1097,7 @@ Each area has its own test program (`tests/`, run all with `tools\run_tests.ps1 
 | Noise reduction | band sum while open; pink noise under the threshold; a tone with hiss under it (4 bands and 1); hold / release / attack; every value changed on a tone it turns down; the split rule | 0.001 dB (one band bit-exact); the depth within 0.3 dB; the tone within 0.05 dB, the hiss down by about the depth; the times; no click; rising, 1.25x apart |
 | Band count | 3 -> 7 -> 1 bands on a sine while playing | no step larger than the signal's own |
 | Clicks | every parameter changed on a sine in its own band | no step larger than the signal's own |
-| EQ | every section against its analogue prototype; contour; neutral; auto tone; sub bass | 0.02 dB; +8.9 / +3.9 dB; bit-exact; reference - balance; 30 Hz -2.3 dB |
+| EQ | every section against its analogue prototype; contour; neutral; auto tone; the points sharing it (4 / 7 / 10 points, white and pink noise); sub bass | 0.02 dB; +8.9 / +3.9 dB; bit-exact; reference - balance; summed against each point's aim 0.2 dB RMS, worst 0.75 dB; 30 Hz -2.3 dB |
 | Width | left-only tone at 200 % and 0 %; mono stays mono | 1.5 / 0.5; 0.5 / 0.5 |
 | Loudness presets | all 8 loudness presets on test material at -18 and -9 LUFS in | output within 1 LU of each loudness preset's target; true peak <= ceiling |
 | Robustness | NaN / Inf input; FTZ restored | recovers within a block; processor mode unchanged |

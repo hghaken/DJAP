@@ -31,7 +31,7 @@ struct MeterViewData {
     // the colour's EQ curve in the spectrum (client, 2026-10-27: "show the yellow colour line in the main window
     // too"): the deck's values (preset merged with its colour), the auto tone now, the rate in use
     PresetValues colourValues{};
-    double autoDb[4] = {};
+    double autoDb[kTonePoints] = {}; // the auto tone's corrections per EQ point
     double fs = 48000.0;
     // the Volume faders beside the Out bars (client, 2026-11-17: "an output gain volume control on the main page, a
     // graphically nice slider that fits the main page", then "split the fader into a left (L) and a right (R) one,

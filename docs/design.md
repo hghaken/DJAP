@@ -269,8 +269,8 @@ them (from low to high: bass, low, low-mid, mid, presence, high, treble; `kToneP
 0 dB in 25 ms and is then skipped, as every section at 0 dB), and comes back with its values when the band count
 does. The new values are colour parameters like the others (after `pToneTrebleFreq`; ini keys `Low`, `LowFrequency`,
 `Mid`, `MidFrequency`, `High`, `HighFrequency`; old EQs read them as 0 dB). The processing has nine sections: the
-four, the contour's two, then low, mid and high (`toneSectionOf`) - the auto tone corrects the first four only, so its
-indices and `MeterRecord::autoToneDb[4]` stay. An EQ is chosen apart from a loudness preset, so the EQ window takes
+four, the contour's two, then low, mid and high (`toneSectionOf`) - the auto tone corrected the first four only, so its
+indices and `MeterRecord::autoToneDb[4]` stayed (until phase 2 below: every point in use, `autoToneDb[kTonePoints]`). An EQ is chosen apart from a loudness preset, so the EQ window takes
 the band count of the deck it was opened from (`EditWindow::deckBands`: the deck's values, else its loudness preset)
 and follows a change of it (its timer); the spectrum window and the meter panel's curve read the deck's values. Snap
 to bands couples only the points in use: one out of use rests where it is, not moved by the splits and not moving
@@ -294,7 +294,8 @@ points crowd the graphs. New ini keys `ToneBands`, `Body`, `BodyFrequency`, `Upp
 body, upper-mid and air (`toneSectionOf`: points 0..9 -> sections 0, 6, 1, 9, 7, 10, 2, 8, 3, 11). The EQ window's
 Tone tab sets the count with - and + behind its title ("Bands MB (6)", the mouse wheel too, a reset icon); the
 plug-in names it "MB" at its lowest value. Snap to bands is unchanged - it couples by frequency, so with two counts
-some splits have no point and some points no split. The auto tone still corrects the first four (phase 2 extends it).
+some splits have no point and some points no split. Phase 2 (the same week): the auto tone corrects every point in
+use (**Auto tone** below).
 
 **Filters.** Every section is a trapezoidal state-variable filter (Simper) designed at the control rate (16 samples)
 and ramped linearly per sample from the old to the new coefficients, so a moving gain or frequency does not zipper
@@ -303,16 +304,36 @@ one-pole; a section is redesigned only when it moved >= 0.005 dB or >= 0.05 Hz. 
 skipped and its state cleared: a neutral colour is bit-exact. Responses match the analog prototypes within 0.0001 dB
 (`colour_test`).
 
-**Auto tone.** Five band-passes (Q 1) at 60, 250, 1000, 3000 and 10000 Hz measure the deck's input (mono, after the
-input gain) and keep a long-term power average per band. The balance of a band is its level against the 1 kHz band;
-the correction of the bass, low-mid, presence and treble sections is clamp((reference - balance) x amount, +-maximum)
-and is added to that section's own gain. The averages and the correction hold while the deck is quiet (leveller hold)
-or falling (fade), so a breakdown or a fade does not turn the EQ. Reference: the median balance of the late-1980s
-dance and pop productions among the client's test music (`DJAPCmd --tone`, 45 songs): +5.9 / +3.4 / 0 /
--1.5 / -5.2 dB at 60 / 250 / 1000 / 3000 / 10000 Hz; the whole set spreads -6.4..+8.2 dB at 60 Hz and -17.5..-3.2 dB
-at 10 kHz. No recent club music was in the set; the reference can be recalibrated with `--tone`. Measured corrections
-at 100 %: a 1956 rock'n'roll single +6 bass / +3 treble, a 1973 ballad +6 / +3 (limit), a late-80s dance track
--2.3 / +1.2.
+**Auto tone.** Ten band-passes (Q 1) at 60, 125, 250, 500, 1000, 2000, 3000, 5000, 10000 and 16000 Hz (`kToneBandHz`;
+until phase 2 the five at 60, 250, 1000, 3000 and 10000 Hz) measure the deck's input (mono, after the input gain) and
+keep a long-term power average per band. The balance of a band is its level against the 1 kHz band (`kToneAnchor`),
+its error the reference minus the balance. Every EQ point in use reads the error at its own frequency on a straight
+line through the bands in log frequency (`toneErrorAt`; the end bands' error beyond them): a bell at its centre, the
+bass shelf at 0.6 x and the treble shelf at 1.25 x its corner (`toneReadHz`: at the default 100 Hz and 8 kHz exactly
+the 60 Hz and 10 kHz bands, as before). It wants clamp(error x amount, +-maximum), treble and air at half the
+maximum; a point out of use gets none (its want and correction are 0). Neighbouring points overlap (Q 0.9 bells an
+octave or less apart: each at its own want would add up to about twice the correction between them), so the gains
+are fitted together (`ToneFit`, `toneFitOf` with the configuration, `toneFitSweep` once per control block from the
+gains of the block before): least squares, the summed correction at each point's read frequency against what that
+point alone would give with its want, each gain pulled towards its want with weight `kToneFitPull` 0.05 and kept
+within its maximum (projected coordinate descent). On 58 test songs at ten points: 0.14 dB RMS from the aims (worst
+0.66 dB) against 1.9 dB (4.7 dB) with each point at its own want; the four points stay near their wants (median
+0.06 dB, at most 0.6 dB). The weight: without it the solve is unstable (neighbouring bells are nearly alike); 0.05
+keeps it steady and still close to the aims. The gains are added to the points' own gains. The
+averages and the correction hold while the deck is quiet (leveller hold) or falling (fade), so a breakdown or a fade
+does not turn the EQ. It stays one long-term mean of plain power per band against one fixed reference, measured with
+time-domain filters. Reference: the median balance of the late-1980s dance and pop productions among the client's
+test music (`DJAPCmd --tone`, eight songs): +5.9 / +5.5 / +3.4 / +1.4 / 0 / -0.8 / -1.5 / -2.9 / -5.2 / -10.8 dB at
+the ten bands (the five of phase 2 calibrated 2026-12-04 on copies of the same songs; the five old ones came out as
+before). The test music (45 songs then, 58 now) spreads -6.4..+8.2 dB at 60 Hz, -4.2..+8.1 dB at 125 Hz,
+-17.5..-3.2 dB at 10 kHz and -25.6..-7.1 dB at 16 kHz - the top bands read low on any music, because the bilinear
+band-passes narrow towards the Nyquist frequency (white noise at 48 kHz: -2.7 dB at 10 kHz, -5.1 dB at 16 kHz); the
+reference is measured with the same filters. No recent club music was in the set; the reference can be recalibrated
+with `--tone`, which prints the ten balances and the correction at each point's default frequency. Measured
+corrections at 100 %: a 1956 rock'n'roll single +6 bass / +3 treble, a 1973 ballad +6 / +3 (limit), a late-80s dance
+track -2.3 / +1.2. Against phase 1 (58 copies of the test music, the four points): bass, presence and treble the same
+to 0.01 dB; the low-mid, which read the 250 Hz band and now reads its own 350 Hz, a median of -0.66 dB (-1.70 ..
++1.21). The five extra band-passes cost 0.03 % of one core per deck (every other stage off: 0.020 % against 0.046 %).
 
 **Sub bass.** The deck's bass below the sub frequency (low-pass, two SVF sections) drives a flip-flop that toggles on
 every rising zero crossing (10 % envelope hysteresis against noise), which gives a square wave an octave lower; it is
@@ -1074,7 +1095,11 @@ audio and the timer like the loudness window, in the program and in the plug-in.
 - **Auto tone** (`autograph.*`, four panels): the corrections of the last 60 s per section (`Point::autoTone`) with the
   maximum as level lines (the treble's half dotted); the amount - correction against the song's difference from the
   reference, a slope cut off at the maximum, the mark on its dotted continuation 10 dB out - with the four sections now
-  as dots (`MeterRecord::autoToneWant`: the reference minus the song's balance, `ColourProcessor::wantDb`); the time
+  as dots (since phase 2 of the EQ's own count, 3.3: a line and a dot per point in use, in the spectrum window's
+  colours, the names under the lines in more rows when the panel is narrow; the half maximum is that of treble and
+  air; a dot's height is the summed correction at the point's read frequency per dB of the point's own response there,
+  so the shared points lie on the slope) (`MeterRecord::autoToneWant`: the reference minus the song's balance,
+  `ColourProcessor::wantDb`); the time
   as a one-pole step response (63 % at the time); the correction now as an EQ curve.
 Nothing in the audio path changed: the new record fields only read state the stages already keep (the deck stays
 bit-exact, `deck_test`).

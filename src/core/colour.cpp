@@ -19,8 +19,16 @@ SvfCoeffs::Mode modeOf(int s) {
     return s == 0 || s == 4 ? SvfCoeffs::LowShelf : s == 3 || s == 5 ? SvfCoeffs::HighShelf : SvfCoeffs::Bell;
 }
 
-// The section of each EQ point, low to high (bass, low, low-mid, body, mid, upper-mid, presence, high, treble, air).
+// The section of each EQ point, low to high (bass, low, low-mid, body, mid, upper-mid, presence, high, treble, air),
+// and the point of each section (-1: the loudness contour's two).
 constexpr int kSectionOfPoint[kTonePoints] = {0, 6, 1, 9, 7, 10, 2, 8, 3, 11};
+constexpr int kPointOfSection[ColourConfig::kSections] = {0, 2, 6, 8, -1, -1, 1, 4, 7, 3, 5, 9};
+
+// The auto tone's largest correction of point n: treble and air half of it - the top of an old recording is often
+// its hiss.
+double autoMaxOf(int n, double max) {
+    return kTonePointGain[n] == pToneTreble || kTonePointGain[n] == pToneAir ? 0.5 * max : max;
+}
 
 // Section s's fixed gain and frequency from the values: a tone point's (0 dB while out of use), or the loudness
 // contour's. The one rule of the processing (makeColourConfig) and the curves (colourSectionDb).
@@ -40,9 +48,6 @@ void sectionTarget(const PresetValues& v, int s, double& gain, double& hz) {
     gain = 0.0;
     hz = 1000.0;
 }
-
-// The section the auto tone's band b corrects (band 2, 1 kHz, is the reference): -1 for none.
-int bandOfSection(int s) { return s == 0 ? 0 : s == 1 ? 1 : s == 2 ? 3 : s == 3 ? 4 : -1; }
 
 // One sample's step from `from` to `to` in kColourBlock samples, and taking it.
 SvfCoeffs stepTo(const SvfCoeffs& from, const SvfCoeffs& to) {
@@ -79,6 +84,8 @@ ColourConfig makeColourConfig(const PresetValues& v, double fs, double ctrlRate)
     for (int s = 0; s < ColourConfig::kSections; ++s) sectionTarget(v, s, c.gainDb[s], c.hz[s]);
     c.autoAmount = v[pAutoAmount] / 100.0;
     c.autoMax = v[pAutoMax];
+    for (int n = 0; n < kTonePoints; ++n) c.autoHz[n] = tonePointOn(v, n) ? toneReadHz(v, n) : 0.0;
+    if (c.autoAmount > 0.0) c.fit = toneFitOf(v, fs);
     c.autoA = onePoleCoeff(v[pAutoTime], ctrlRate);
     c.autoFastA = onePoleCoeff(1.5, ctrlRate);
     c.subGain = v[pSubAmount] / 100.0;
@@ -139,7 +146,8 @@ void ColourProcessor::setSection(int s, bool ramp) {
 }
 
 void ColourProcessor::control(const ColourConfig& c, bool hold, bool learn) {
-    // auto tone: each band's long-term power against the 1 kHz band, compared with the reference
+    // auto tone: each band's long-term power against the 1 kHz band, compared with the reference; every point in use
+    // reads that error at its own frequency
     if (c.autoAmount > 0.0) {
         if (!measuring_) { // switched on: start measuring from scratch
             for (int b = 0; b < kToneBands; ++b) {
@@ -158,16 +166,21 @@ void ColourProcessor::control(const ColourConfig& c, bool hold, bool learn) {
             }
             havePower_ = true;
         }
-        if (havePower_ && power_[2] > 1e-10) {
-            for (int s = 0; s < 4; ++s) {
-                const int b = bandOfSection(s);
-                const double rel = 10.0 * std::log10(std::max(power_[b], 1e-20) / power_[2]);
-                // treble at most half: the top of an old recording is often its hiss
-                const double max = s == 3 ? 0.5 * c.autoMax : c.autoMax;
-                want_[s] = kToneReference[b] - rel;
-                corr_[s] = clampd(want_[s] * c.autoAmount, -max, max);
+        if (havePower_ && power_[kToneAnchor] > 1e-10) {
+            double err[kToneBands];
+            for (int b = 0; b < kToneBands; ++b)
+                err[b] = kToneReference[b] - 10.0 * std::log10(std::max(power_[b], 1e-20) / power_[kToneAnchor]);
+            double w[kTonePoints] = {}, max[kTonePoints] = {};
+            for (int n = 0; n < kTonePoints; ++n) {
+                if (!(c.autoHz[n] > 0.0)) continue;
+                max[n] = autoMaxOf(n, c.autoMax);
+                want_[n] = toneErrorAt(err, c.autoHz[n]);
+                w[n] = clampd(want_[n] * c.autoAmount, -max[n], max[n]);
             }
+            toneFitSweep(c.fit, w, max, corr_); // the points share it where they overlap
         }
+        for (int n = 0; n < kTonePoints; ++n) // a point out of use: no correction (it glides to 0 dB with the point)
+            if (!(c.autoHz[n] > 0.0)) want_[n] = corr_[n] = 0.0;
     } else {
         measuring_ = false;
         for (double& x : corr_) x = 0.0; // the sections glide back to the fixed tone
@@ -178,7 +191,7 @@ void ColourProcessor::control(const ColourConfig& c, bool hold, bool learn) {
 
     // tone sections: glide, design again when they moved enough, skip at 0 dB
     for (int s = 0; s < ColourConfig::kSections; ++s) {
-        const double target = c.gainDb[s] + (s < 4 ? corr_[s] : 0.0);
+        const double target = c.gainDb[s] + (kPointOfSection[s] >= 0 ? corr_[kPointOfSection[s]] : 0.0);
         if (gainS_[s] != target || hzS_[s] != c.hz[s]) {
             gainS_[s] = toward(gainS_[s], target, c.smooth);
             hzS_[s] = toward(hzS_[s], c.hz[s], c.smooth);
@@ -266,22 +279,82 @@ bool ColourProcessor::finite() const {
         if (!s.finite()) return false;
     for (const Biquad& b : band_)
         if (!b.finite()) return false;
-    return std::isfinite(env_ + power_[0] + power_[1] + power_[2] + power_[3] + power_[4]);
+    double sum = env_;
+    for (const double p : power_) sum += p;
+    return std::isfinite(sum);
 }
 
 int toneSectionOf(int point) { return point >= 0 && point < kTonePoints ? kSectionOfPoint[point] : -1; }
 
-int tonePointOfSection(int s) {
-    for (int n = 0; n < kTonePoints; ++n)
-        if (kSectionOfPoint[n] == s) return n;
-    return -1;
+int tonePointOfSection(int s) { return s >= 0 && s < ColourConfig::kSections ? kPointOfSection[s] : -1; }
+
+double toneErrorAt(const double err[kToneBands], double hz) {
+    if (!(hz > kToneBandHz[0])) return err[0]; // below the first band (or not a number): held
+    if (hz >= kToneBandHz[kToneBands - 1]) return err[kToneBands - 1];
+    int b = 0;
+    while (hz > kToneBandHz[b + 1]) ++b;
+    const double t = std::log(hz / kToneBandHz[b]) / std::log(kToneBandHz[b + 1] / kToneBandHz[b]);
+    return err[b] + t * (err[b + 1] - err[b]);
+}
+
+double toneReadHz(const PresetValues& v, int n) {
+    if (n < 0 || n >= kTonePoints) return 0.0;
+    const double hz = v[static_cast<size_t>(kTonePointFreq[n])];
+    return kTonePointGain[n] == pToneBass ? 0.6 * hz : kTonePointGain[n] == pToneTreble ? 1.25 * hz : hz;
+}
+
+ToneFit toneFitOf(const PresetValues& v, double fs) {
+    // each point's section alone at a probe gain, read at every point's read frequency: dB per dB (a boost and the
+    // same cut mirror each other, so one probe serves both signs)
+    constexpr double kProbeDb = 3.0;
+    ToneFit f;
+    double readHz[kTonePoints] = {};
+    for (int n = 0; n < kTonePoints; ++n) readHz[n] = tonePointOn(v, n) ? toneReadHz(v, n) : 0.0;
+    for (int j = 0; j < kTonePoints; ++j) {
+        if (!(readHz[j] > 0.0)) continue;
+        const int s = kSectionOfPoint[j];
+        double fixed = 0.0, hz = 1000.0;
+        sectionTarget(v, s, fixed, hz);
+        const SvfCoeffs k = SvfCoeffs::design(modeOf(s), fs, hz, kProbeDb, modeOf(s) == SvfCoeffs::Bell ? kBellQ : kShelfQ);
+        f.h[j] = kToneFitPull;
+        for (int i = 0; i < kTonePoints; ++i) {
+            if (!(readHz[i] > 0.0)) continue;
+            f.a[i][j] = design::magnitudeDb(k, fs, readHz[i]) / kProbeDb;
+            f.h[j] += f.a[i][j] * f.a[i][j];
+        }
+    }
+    return f;
+}
+
+void toneFitSweep(const ToneFit& f, const double w[kTonePoints], const double max[kTonePoints], double g[kTonePoints]) {
+    // the residual at each point in use: the summed correction at its read frequency minus what it alone would give
+    double r[kTonePoints] = {};
+    for (int i = 0; i < kTonePoints; ++i) {
+        if (!(f.h[i] > 0.0)) continue;
+        double sum = -f.a[i][i] * w[i];
+        for (int j = 0; j < kTonePoints; ++j) sum += f.a[i][j] * g[j];
+        r[i] = sum;
+    }
+    // each gain in turn to the minimum of sum(r^2) + pull (g - w)^2 along it, within its maximum; the residuals follow
+    for (int j = 0; j < kTonePoints; ++j) {
+        if (!(f.h[j] > 0.0)) {
+            g[j] = 0.0;
+            continue;
+        }
+        double grad = kToneFitPull * (g[j] - w[j]);
+        for (int i = 0; i < kTonePoints; ++i) grad += f.a[i][j] * r[i];
+        const double next = clampd(g[j] - grad / f.h[j], -max[j], max[j]), d = next - g[j];
+        for (int i = 0; i < kTonePoints; ++i) r[i] += f.a[i][j] * d;
+        g[j] = next;
+    }
 }
 
 double colourSectionDb(const PresetValues& v, int s, double autoDb, double fs, double hz) {
     if (s < 0 || s >= ColourConfig::kSections) return 0.0;
     double fixed = 0.0, at = 1000.0; // the section alone: no whole configuration per pixel of a curve
     sectionTarget(v, s, fixed, at);
-    const double gain = fixed + (s < 4 ? autoDb : 0.0);
+    const int n = kPointOfSection[s]; // the auto tone corrects a point in use, not the contour
+    const double gain = fixed + (n >= 0 && tonePointOn(v, n) ? autoDb : 0.0);
     if (gain == 0.0) return 0.0;
     const SvfCoeffs k = SvfCoeffs::design(modeOf(s), fs, at, gain, modeOf(s) == SvfCoeffs::Bell ? kBellQ : kShelfQ);
     return design::magnitudeDb(k, fs, hz);
@@ -289,7 +362,10 @@ double colourSectionDb(const PresetValues& v, int s, double autoDb, double fs, d
 
 double colourCurveDb(const PresetValues& v, const double* autoDb, double fs, double hz) {
     double db = 0.0;
-    for (int s = 0; s < ColourConfig::kSections; ++s) db += colourSectionDb(v, s, autoDb && s < 4 ? autoDb[s] : 0.0, fs, hz);
+    for (int s = 0; s < ColourConfig::kSections; ++s) {
+        const int n = kPointOfSection[s];
+        db += colourSectionDb(v, s, autoDb && n >= 0 ? autoDb[n] : 0.0, fs, hz);
+    }
     return db;
 }
 
@@ -312,7 +388,7 @@ void toneBalance(const float* mono, size_t n, double fs, double out[kToneBands])
         for (int b = 0; b < kToneBands; ++b) sum[b] += part[b];
     }
     for (int b = 0; b < kToneBands; ++b)
-        out[b] = sum[2] > 0.0 && sum[b] > 0.0 ? 10.0 * std::log10(sum[b] / sum[2]) : 0.0;
+        out[b] = sum[kToneAnchor] > 0.0 && sum[b] > 0.0 ? 10.0 * std::log10(sum[b] / sum[kToneAnchor]) : 0.0;
 }
 
 } // namespace ap

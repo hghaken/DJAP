@@ -254,10 +254,13 @@ Geometry paint(HDC dc, const RECT& area, const Data& d, HFONT small, UINT dpi, b
             const double f = g.hzAt(x);
             double sum = 0.0, sumFixed = 0.0;
             for (int sct = 0; sct < ColourConfig::kSections; ++sct) {
-                const double one = colourSectionDb(d.values, sct, sct < 4 ? d.autoDb[sct] : 0.0, d.fs, f);
+                // a tone point with the auto tone's correction of that point; its own line without it
+                const int pt = tonePointOfSection(sct);
+                const double one = colourSectionDb(d.values, sct, pt >= 0 ? d.autoDb[pt] : 0.0, d.fs, f);
+                const double own = pt >= 0 ? colourSectionDb(d.values, sct, 0.0, d.fs, f) : one;
                 sum += one;
-                sumFixed += sct < 4 ? colourSectionDb(d.values, sct, 0.0, d.fs, f) : one;
-                section[sct].push_back({x, g.yOfEq(sct < 4 ? colourSectionDb(d.values, sct, 0.0, d.fs, f) : one)});
+                sumFixed += own;
+                section[sct].push_back({x, g.yOfEq(own)});
             }
             total.push_back({x, g.yOfEq(sum)});
             fixed.push_back({x, g.yOfEq(sumFixed)});

@@ -46,7 +46,7 @@ void DeckMonitor::poll(DeckProcessor& deck, double fs, double dt) {
             m.deEsserIn = r.deEsserIn;
             m.bands = r.bands;
             for (int b = 0; b < kMaxBands; ++b) m.densityDb[b] = r.densityDb[b];
-            for (int k = 0; k < 4; ++k) {
+            for (int k = 0; k < kTonePoints; ++k) {
                 m.autoToneDb[k] = r.autoToneDb[k];
                 m.autoToneWant[k] = r.autoToneWant[k];
             }
@@ -114,7 +114,7 @@ void DeckMonitor::poll(DeckProcessor& deck, double fs, double dt) {
         for (int b = 0; b < m.bands; ++b) dens += m.densityDb[b];
         p.density = static_cast<float>(m.bands > 0 ? dens / m.bands : 0.0);
         p.noise = static_cast<float>(-m.noiseMaxDb());
-        for (int k = 0; k < 4; ++k) p.autoTone[k] = static_cast<float>(m.autoToneDb[k]);
+        for (int k = 0; k < kTonePoints; ++k) p.autoTone[k] = static_cast<float>(m.autoToneDb[k]);
         if (m.live) {
             p.widthIn = static_cast<float>(a_.stereoIn.widthPercent());
             p.widthOut = static_cast<float>(a_.stereoOut.widthPercent());

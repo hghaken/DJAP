@@ -3,9 +3,11 @@
 
 #include "colour.h"
 #include "graphgdi.h"
+#include "spectrumdraw.h"
 
 #include <cmath>
 #include <cstdlib>
+#include <cwctype>
 
 namespace ap {
 
@@ -17,10 +19,15 @@ const double kCorrDb = 10.0;           // the corrections' scale: +-10 dB
 const double kWantLo = -12.0, kWantHi = 12.0, kAmountAt = 10.0; // the amount's graph; its mark 10 dB from the reference
 const double kTimeTo = 90.0;           // the time's graph: 90 s
 const double kLoHz = 20.0, kHiHz = 20000.0, kFs = 48000.0;
-const Param kGain[4] = {pToneBass, pToneLowMid, pTonePresence, pToneTreble};
-const wchar_t* const kName[4] = {L"bass", L"low-mid", L"presence", L"treble"};
-const COLORREF kNode[4] = {RGB(120, 175, 255), RGB(205, 150, 255), RGB(255, 190, 110), RGB(130, 230, 160)};
+const int kTreble = 8;                 // the point whose colour draws the half maximum (treble and air)
 const int kLegendParam[3] = {pAutoAmount, pAutoMax, pAutoTime};
+
+// A point's name as the graphs write it: "upper-mid".
+std::wstring lowerName(int n) {
+    std::wstring s = spectrum::nodeName(n);
+    if (!s.empty()) s[0] = static_cast<wchar_t>(std::towlower(s[0]));
+    return s;
+}
 
 } // namespace
 
@@ -49,18 +56,19 @@ void AutoToneGraphs::layout(int w, int h) {
 
 void AutoToneGraphs::fillTips(std::vector<Tip>& out) {
     static const wchar_t* const kHistory =
-        L"The auto tone's corrections of the last 60 seconds, a line per tone section (bass, low-mid, presence, "
-        L"treble - the colours of the Tone tab's points): how much it lifts (up) or lowers (down) each section to "
-        L"bring the song's balance towards the reference. It holds them while the music is quiet or fading, and "
-        L"measures fast in a song's first seconds.\n\nMaximum: the dashed lines - no section is corrected more (the "
-        L"treble half as much: the top of an old recording is often its hiss). Drag a line or its mark up or down. "
-        L"The legend names the three values; the arrow behind a value sets it back.";
+        L"The auto tone's corrections of the last 60 seconds, a line per EQ point in use (bass .. air - the colours "
+        L"of the Tone tab's points): how much it lifts (up) or lowers (down) each point to bring the song's balance "
+        L"towards the reference there. It holds them while the music is quiet or fading, and measures fast in a "
+        L"song's first seconds.\n\nMaximum: the dashed lines - no point is corrected more (treble and air half as "
+        L"much: the top of an old recording is often its hiss). Drag a line or its mark up or down. The legend "
+        L"names the three values; the arrow behind a value sets it back.";
     static const wchar_t* const kAmount =
-        L"Amount (0 .. 100 %): the correction against how far the song is from the reference in a section (to the "
+        L"Amount (0 .. 100 %): the correction against how far the song is from the reference at a point (to the "
         L"right: the song has less there than the reference). At 100 % the whole difference is corrected, at 50 % "
-        L"half of it; the maximum cuts it off (the dotted part goes on without it; the treble's maximum is the green "
-        L"dotted lines, half as far). The dots are the four sections now.\n\nDrag the mark up or down, or turn the "
-        L"mouse wheel over this graph for one step of 5 %.";
+        L"half of it; the maximum cuts it off (the dotted part goes on without it; the maximum of treble and air is "
+        L"the green dotted lines, half as far). The dots are the points in use now, at the correction the song gets "
+        L"there: where neighbouring points overlap, they share it.\n\nDrag the mark up or down, or "
+        L"turn the mouse wheel over this graph for one step of 5 %.";
     static const wchar_t* const kTime =
         L"Time (2 .. 60 s): how fast the correction follows when the song's balance changes - after this time it "
         L"has come most of the way (63 %). Short follows each part of a song; long keeps one correction for the "
@@ -121,13 +129,25 @@ void AutoToneGraphs::renderStill(HDC dc, int w, int h) {
             all.push_back({static_cast<int>(item.left), y, legend_.name[j], kText, TA_LEFT});
             all.push_back({static_cast<int>(item.right) - px(2), y, valueText(j), kOrange, TA_RIGHT});
         }
-        // the sections' names in their colours, under the corrections
+        // the names of the points in use in their colours, under the corrections (in more rows when they do not fit,
+        // the last one at the bottom)
         {
-            int x = static_cast<int>(plot_[0].l) + px(2);
-            for (int s = 0; s < 4; ++s) {
-                all.push_back({x, static_cast<int>(plot_[0].b) - th - px(2), kName[s], kNode[s], TA_LEFT});
-                x += textWidth(kName[s]) + px(10);
+            const int left = static_cast<int>(plot_[0].l) + px(2), right = static_cast<int>(plot_[0].r) - px(2);
+            const size_t first = all.size();
+            int x = left, row = 0;
+            for (int n = 0; n < kTonePoints; ++n) {
+                if (!tonePointOn(values_, n)) continue;
+                const std::wstring name = lowerName(n);
+                const int nw = textWidth(name);
+                if (x > left && x + nw > right) {
+                    x = left;
+                    ++row;
+                }
+                all.push_back({x, row, name, spectrum::nodeColour(n), TA_LEFT}); // y: the row for now
+                x += nw + px(10);
             }
+            for (size_t i = first; i < all.size(); ++i)
+                all[i].y = static_cast<int>(plot_[0].b) - th - px(2) - (row - all[i].y) * (th + px(1));
         }
         const float lw = static_cast<float>(std::max(1.0, dpi_ / 96.0));
         Pen grid(col(kGrid), lw), dots(col(kGrid), lw), dash(col(kOrange), lw), curve(col(kTeal), 2.0f * lw);
@@ -152,8 +172,8 @@ void AutoToneGraphs::renderStill(HDC dc, int w, int h) {
             g.DrawLine(&dots, pt(q.l, row(q.Y(max))), pt(q.r, row(q.Y(max))));
             g.DrawLine(&dots, pt(q.l, row(q.Y(-max))), pt(q.r, row(q.Y(-max))));
             g.DrawLine(&dots, pt(q.X(kWantLo), q.Y(kWantLo * amount)), pt(q.X(kWantHi), q.Y(kWantHi * amount))); // no maximum
-            if (max > 0.0) { // the treble's maximum: half
-                Pen half(col(kNode[3], 150), lw);
+            if (max > 0.0) { // the maximum of treble and air: half
+                Pen half(col(spectrum::nodeColour(kTreble), 150), lw);
                 half.SetDashStyle(DashStyleDot);
                 g.DrawLine(&half, pt(q.l, row(q.Y(max / 2))), pt(q.r, row(q.Y(max / 2))));
                 g.DrawLine(&half, pt(q.l, row(q.Y(-max / 2))), pt(q.r, row(q.Y(-max / 2))));
@@ -221,7 +241,7 @@ void AutoToneGraphs::renderStill(HDC dc, int w, int h) {
     labels(dc, all);
 }
 
-// The maximum's two lines over the corrections (and the treble's half), with the mark and the name.
+// The maximum's two lines over the corrections (and the half of treble and air), with the mark and the name.
 void AutoToneGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
     (void)w, (void)h;
     using namespace Gdiplus;
@@ -231,7 +251,7 @@ void AutoToneGraphs::renderLayer(Gdiplus::Graphics& g, int w, int h) {
     const float lw = static_cast<float>(std::max(1.0, dpi_ / 96.0));
     auto row = [](double y) { return std::floor(y) + 0.5; };
     const double max = values_[pAutoMax];
-    Pen grid(col(kGrid), lw), dash(col(kOrange), lw), half(col(kNode[3], 150), lw);
+    Pen grid(col(kGrid), lw), dash(col(kOrange), lw), half(col(spectrum::nodeColour(kTreble), 150), lw);
     dash.SetDashStyle(DashStyleDash);
     half.SetDashStyle(DashStyleDot);
     g.DrawLine(&grid, pt(q.l, row(q.Y(0))), pt(q.r, row(q.Y(0))));
@@ -256,18 +276,19 @@ void AutoToneGraphs::paintLive(HDC dc) {
     const Plot& q = plot_[0];
     if (an) {
         const int saved = clip(dc, q);
-        for (int s = 0; s < 4; ++s) {
+        for (int n = 0; n < kTonePoints; ++n) {
+            if (!tonePointOn(values_, n)) continue;
             std::vector<POINT> line;
             for (int k = 0; k < DeckAnalysis::kHistory; ++k) {
                 const DeckAnalysis::Point& p = an->at(k);
                 if (!p.live) {
-                    if (line.size() > 1) polyline(dc, line, kNode[s], std::max(1, px(1.5)));
+                    if (line.size() > 1) polyline(dc, line, spectrum::nodeColour(n), std::max(1, px(1.5)));
                     line.clear();
                     continue;
                 }
-                line.push_back(ipt(q.X(k), q.Y(p.autoTone[s])));
+                line.push_back(ipt(q.X(k), q.Y(p.autoTone[n])));
             }
-            if (line.size() > 1) polyline(dc, line, kNode[s], std::max(1, px(1.5)));
+            if (line.size() > 1) polyline(dc, line, spectrum::nodeColour(n), std::max(1, px(1.5)));
         }
         RestoreDC(dc, saved);
     }
@@ -278,18 +299,28 @@ void AutoToneGraphs::paintLive(HDC dc) {
         text(dc, (q.l + q.r) / 2, q.t + px(4), source_ ? L"no audio on this deck" : L"no deck plays this", kDim, TA_CENTER);
         return;
     }
-    // ---- 2. the four sections where they are now ----
+    // the correction alone (the fixed tone and the contour left out), by point
+    PresetValues v = values_;
+    for (const int p : kTonePointGain) v[static_cast<size_t>(p)] = 0.0;
+    v[pLoudness] = 0.0;
+    double autoDb[kTonePoints];
+    for (int n = 0; n < kTonePoints; ++n) autoDb[n] = m->autoToneDb[n];
+    // ---- 2. the points in use where they are now: the correction the song gets at each point's frequency from all
+    // the points together (they share it where they overlap), per dB of that point's own - on the slope ----
     {
         using namespace Gdiplus;
         const Plot& qa = plot_[1];
+        const ToneFit fit = toneFitOf(values_, kFs);
         Graphics g(dc);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetClip(RectF(static_cast<REAL>(qa.l - 1), static_cast<REAL>(qa.t - 1), static_cast<REAL>(qa.r - qa.l + 2),
                         static_cast<REAL>(qa.b - qa.t + 2)));
         const double r = px(40) / 10.0;
-        for (int s = 0; s < 4; ++s) {
-            SolidBrush dot(col(kNode[s]));
-            const double x = qa.X(m->autoToneWant[s]), y = qa.Y(m->autoToneDb[s]);
+        for (int n = 0; n < kTonePoints; ++n) {
+            if (!tonePointOn(values_, n) || !(fit.a[n][n] > 0.1)) continue;
+            SolidBrush dot(col(spectrum::nodeColour(n)));
+            const double got = colourCurveDb(v, autoDb, kFs, toneReadHz(values_, n)) / fit.a[n][n];
+            const double x = qa.X(m->autoToneWant[n]), y = qa.Y(got);
             g.FillEllipse(&dot, static_cast<REAL>(x - r), static_cast<REAL>(y - r), static_cast<REAL>(2 * r),
                           static_cast<REAL>(2 * r));
         }
@@ -298,11 +329,6 @@ void AutoToneGraphs::paintLive(HDC dc) {
     // ---- 4. the correction now as an EQ curve ----
     {
         const Plot& qn = plot_[3];
-        PresetValues v = values_;
-        for (Param p : kGain) v[p] = 0.0;
-        v[pLoudness] = 0.0;
-        double autoDb[4];
-        for (int s = 0; s < 4; ++s) autoDb[s] = m->autoToneDb[s];
         const int saved = clip(dc, qn);
         std::vector<POINT> line;
         const int n = 72;

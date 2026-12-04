@@ -210,8 +210,11 @@ PresetValues shippedColourValues(int i);
 PresetValues withColour(const PresetValues& dynamics, const PresetValues& colour);
 
 // Auto tone (docs/design.md 3.3): the measured bands' centres and the reference balance - each band's long-term
-// level against the 1 kHz band, in dB, as measured on recent club music (calibrated in session 3).
-constexpr int kToneBands = 5;
+// level against the 1 kHz band (kToneAnchor), in dB. Ten bands: 0.1.458's five (60, 250, 1000, 3000, 10000 Hz, every
+// second one) and one between each two and above them, so every EQ point in use reads its own correction
+// (colour.h toneErrorAt).
+constexpr int kToneBands = 10;
+constexpr int kToneAnchor = 4; // the 1 kHz band
 extern const double kToneBandHz[kToneBands];
 extern const double kToneReference[kToneBands];
 

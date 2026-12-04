@@ -1052,7 +1052,7 @@ volume.
 | **Bright** | presence +2, treble +3 dB | Clearer and more open for dull recordings (sharp on bright ones). |
 | **Vocal** | bass -1, low-mid -2, presence +2.5 dB | Voices forward: speech, vocals, karaoke. |
 | **Oldies** | auto tone 70 %, sub bass 20 %, bass +1, treble +1 dB | Thin, flat old recordings of the 60s and 70s. |
-| **Auto** | auto tone 100 % | Each song pulled towards a well-balanced production, up to 6 dB (treble 3 dB). |
+| **Auto** | auto tone 100 % | Each song pulled towards a well-balanced production, up to 6 dB (treble and air 3 dB). |
 | **Quiet** | contour 60 % | Listening at a low volume: deep bass and highs added so the music stays full. |
 
 ### 7.2 The EQ window
@@ -1089,13 +1089,17 @@ switches: a part with all its amounts at 0 is off. The Tone and Auto tone tabs h
 | | Air | dB | -12 .. +12 | 0 | Bell: shine and air above the treble. In use from 8 points. |
 | | Air frequency | Hz | 8000 .. 18000 | 12000 | Centre of the air bell. |
 | Auto tone | Amount | % | 0 .. 100 | 0 | How far each song's balance is pulled towards the reference (0 = off). |
-| | Maximum | dB | 0 .. 9 | 6 | The largest correction of a band (treble: half of it - the top of an old recording is often its hiss). |
+| | Maximum | dB | 0 .. 9 | 6 | The largest correction of a point (treble and air: half of it - the top of an old recording is often its hiss). |
 | | Time | s | 2 .. 60 | 10 | How long a band is measured before it is corrected; faster for the first seconds of a song. |
 | Sub bass | Amount | % | 0 .. 100 | 0 | Adds a tone an octave below the bass. Use little: it is felt on large speakers and takes headroom. |
 | | Frequency | Hz | 40 .. 120 | 80 | Bass below this is followed an octave lower. |
 | Contour | Amount | % | 0 .. 100 | 0 | Equal-loudness contour for quiet listening: up to +9 dB deep bass and +4 dB highs. Leave it off at normal volume. |
 
-The auto tone holds still during breakdowns and fades, so a quiet part does not change the sound.
+The auto tone measures each song at ten frequencies from 60 Hz to 16 kHz and corrects every EQ point in use at its
+own frequency: with four points the bass, low-mid, presence and treble, with Bands at 10 all ten (the mid at its
+1 kHz is the reference itself and stays as set). Neighbouring points overlap, so they share the correction where
+they meet: the song gets about what one point alone would give there, not twice as much. It holds still during
+breakdowns and fades, so a quiet part does not change the sound.
 
 **How many EQ points: Bands.** The EQ always has four points - bass, low-mid, presence and treble - and **Bands**
 (behind the Tone tab's title) says how many more. **MB**, the default, follows the deck's MB Compressor (in its
@@ -1123,13 +1127,14 @@ tone's corrections of this moment. The spectrum window drags the same points.
 
 ![The Auto tone tab: four graphs](images/autotone.jpg)
 
-**The Auto tone tab** has no sliders: four graphs, the sections in the Tone tab's colours.
+**The Auto tone tab** has no sliders: four graphs, the EQ points in use in the Tone tab's colours.
 
-- **Corrections, last 60 s** - a line per section: how much the auto tone lifts (up) or lowers (down) it. The
-  **Maximum** is the two dashed lines (the treble's, half as far, dotted green): drag either line or the mark.
-- **Amount** - the correction against how far the song is from the reference in a section (to the right: the song
+- **Corrections, last 60 s** - a line per point in use, named under the lines: how much the auto tone lifts (up) or
+  lowers (down) it. The **Maximum** is the two dashed lines (that of treble and air, half as far, dotted green): drag
+  either line or the mark.
+- **Amount** - the correction against how far the song is from the reference at a point (to the right: the song
   has less there): a slope, steeper with more **Amount**, cut off at the maximum (dotted: on without it). Drag the
-  mark up or down; the dots are the four sections now.
+  mark up or down; the dots are the points in use now, at the correction the song gets there.
 - **Time** - how fast the correction follows when the song's balance changes: after the **Time** it has come 63 % of
   the way. Drag the mark or its dashed line left or right.
 - **Correction now** - the auto tone's correction of this moment as an EQ curve, what it adds to the Tone tab's.
@@ -1537,8 +1542,9 @@ DJAPCmd --version | --help
 - **--presets** lists all loudness presets and EQs with their main values and which deck uses them.
 - **--measure** prints the integrated loudness, loudness range, maximum momentary and short-term loudness, sample
   peak and true peak of WAV files (per deck for 4-channel files).
-- **--tone** prints each file's long-term tone balance (60 Hz, 250 Hz, 3 kHz and 10 kHz against 1 kHz) and what the
-  auto tone would correct at 100 %.
+- **--tone** prints each file's long-term tone balance (at nine frequencies from 60 Hz to 16 kHz, against 1 kHz)
+  and the gain the auto tone would give each of the EQ's ten points at 100 % (at their default frequencies, sharing
+  the correction where they overlap).
 - **--devices** lists the ASIO drivers and the WASAPI / DirectSound / MME devices without opening any of them; for
   each WASAPI input also the periods Windows' low-latency mode allows it (for Setup's *Input period*).
 

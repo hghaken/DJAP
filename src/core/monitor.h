@@ -31,8 +31,8 @@ struct DeckMeters {
     double noiseIn[kNoiseBands] = {kFloorDb, kFloorDb, kFloorDb, kFloorDb};
     double densityDb[kMaxBands] = {};
     int bands = 0;
-    double autoToneDb[4] = {};            // the auto tone's corrections now (bass, low-mid, presence, treble)
-    double autoToneWant[4] = {};          // the same at 100 % without the maximum (MeterRecord::autoToneWant)
+    double autoToneDb[kTonePoints] = {};   // the auto tone's corrections now, per EQ point (0 bass .. 9 air)
+    double autoToneWant[kTonePoints] = {}; // the same at 100 % without the maximum (MeterRecord::autoToneWant)
     double deEsserIn = kFloorDb;          // de-esser detector level (the scale of its threshold)
     uint8_t flags = 0;                    // MeterFlag bits of the newest record
     double seconds = 0;                   // measured since the last reset
@@ -82,7 +82,7 @@ struct DeckAnalysis {
         float inM = static_cast<float>(kFloorDb), outM = static_cast<float>(kFloorDb); // LUFS
         float leveller = 0, compressor = 0, density = 0;                                 // dB (compressor <= 0)
         float noise = 0; // the noise reduction's most reduced band, dB (<= 0; client, 2026-10-29)
-        float autoTone[4] = {}; // the auto tone's corrections, dB (bass, low-mid, presence, treble)
+        float autoTone[kTonePoints] = {}; // the auto tone's corrections, dB, per EQ point (0 bass .. 9 air)
         float widthIn = 0, widthOut = 0;   // side / mid in % (StereoAnalyzer::widthPercent)
         float corrIn = 0, corrOut = 0;     // stereo correlation, -1 .. +1
         bool live = false;

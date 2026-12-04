@@ -909,7 +909,7 @@ void MainWindow::updateMeters() {
         data.specOut = an.specOut.points();
         for (int k = 0; k < kMaxSplits; ++k) data.splits[k] = v[static_cast<size_t>(pDensSplit1 + k)];
         data.colourValues = settings_.deckValues(d);
-        for (int k = 0; k < 4; ++k) data.autoDb[k] = data.m.autoToneDb[k];
+        for (int k = 0; k < kTonePoints; ++k) data.autoDb[k] = data.m.autoToneDb[k];
         data.fs = audio_.sampleRate() > 0 ? audio_.sampleRate() : 48000.0;
         setMeterView(strips_[d].meter, data);
     }

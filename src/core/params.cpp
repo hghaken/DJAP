@@ -176,10 +176,10 @@ const ParamInfo kInfo[kParamCount] = {
     {"UpperMidFrequency", "Tone", "Upper-mid frequency", "Hz", 900, 4000, 1800, 10, 0, false,
      "Centre of the upper-mid bell"},
     {"AutoTone", "Auto tone", "Amount", "%", 0, 100, 0, 5, 0, false,
-     "Pulls each song's balance (bass, low-mid, presence, treble against the mids) towards that of late-80s dance "
-     "and pop productions: a thin old recording gets more bass, a dull one more highs (0 = off)"},
+     "Pulls each song's balance (at every EQ point in use, against 1 kHz) towards that of late-80s dance and pop "
+     "productions: a thin old recording gets more bass, a dull one more highs (0 = off)"},
     {"AutoToneMax", "Auto tone", "Maximum", "dB", 0, 9, 6, 0.5, 1, false,
-     "Largest correction of a band (treble: half of it - the top of an old recording is often its hiss)"},
+     "Largest correction of a point (treble and air: half of it - the top of an old recording is often its hiss)"},
     {"AutoToneTime", "Auto tone", "Time", "s", 2, 60, 10, 1, 0, false,
      "How long a band is measured before it is corrected; faster for the first seconds of a song"},
     {"SubBass", "Sub bass", "Amount", "%", 0, 100, 0, 5, 0, false,
@@ -381,11 +381,14 @@ PresetValues shippedPresetValues(int i) {
 }
 
 // Measured bands of the auto tone and the reference balance: see params.h.
-const double kToneBandHz[kToneBands] = {60, 250, 1000, 3000, 10000};
+const double kToneBandHz[kToneBands] = {60, 125, 250, 500, 1000, 2000, 3000, 5000, 10000, 16000};
 // The median of the late-1980s dance and pop productions among the client's test music (DJAPCmd --tone,
 // session 3: Double Trouble, Milli Vanilli x2, New Kids "Hanging Tough", Petra & Co, UB40, Expose, Janet Jackson);
-// the whole set of 45 songs spreads -6.4 .. +8.2 dB at 60 Hz and -17.5 .. -3.2 dB at 10 kHz.
-const double kToneReference[kToneBands] = {5.9, 3.4, 0.0, -1.5, -5.2};
+// the whole set of 45 songs spreads -6.4 .. +8.2 dB at 60 Hz and -17.5 .. -3.2 dB at 10 kHz. The bands between them
+// (125, 500, 2000, 5000, 16000 Hz) calibrated the same way on copies of the same eight songs (2026-12-04; the five old
+// bands came out as before, 5.9 / 3.35 / 0 / -1.5 / -5.2); 58 copies of the test music spread -4.2 .. +8.1 dB at
+// 125 Hz and -25.6 .. -7.1 dB at 16 kHz (the band-passes narrow towards Nyquist: the top bands read low on any music).
+const double kToneReference[kToneBands] = {5.9, 5.5, 3.4, 1.4, 0.0, -0.8, -1.5, -2.9, -5.2, -10.8};
 
 const char* shippedColourName(int i) { return i >= 0 && i < kShippedColourCount ? kShippedColourNames[i] : ""; }
 

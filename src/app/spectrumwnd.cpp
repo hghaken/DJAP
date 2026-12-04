@@ -262,7 +262,7 @@ spectrum::Data SpectrumWindow::data() const {
     for (int k = 0; k < kMaxBands; ++k) d.densityDb[k] = live ? m.densityDb[k] : 0.0;
     d.colour = true;
     d.values = v;
-    for (int k = 0; k < 4; ++k) d.autoDb[k] = live ? m.autoToneDb[k] : 0.0;
+    for (int k = 0; k < kTonePoints; ++k) d.autoDb[k] = live ? m.autoToneDb[k] : 0.0;
     d.fs = source_.sampleRate() > 0 ? source_.sampleRate() : 48000.0;
     d.hotNode = dragging_ >= 0 ? dragging_ : hot_;
     d.bandHandles = d.densityOn;

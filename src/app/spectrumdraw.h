@@ -28,7 +28,7 @@ struct Data {
     // the colour's EQ curve (the deck's values; the auto tone's corrections now)
     bool colour = false;
     PresetValues values{};
-    double autoDb[4] = {};
+    double autoDb[kTonePoints] = {}; // per EQ point (0 bass .. 9 air)
     double fs = 48000.0;
     int hotNode = -1;         // the tone point under the mouse or being dragged (-1: none)
     // the density bands' fixed gains (the preset's Band N gain) as handles on the EQ scale (the spectrum window)

@@ -52,8 +52,9 @@ const char* const kUsage =
     "                           and state, compressor, MB Compressor bands, de-esser, clipper and limiter (dB)\n"
     "  --presets            lists the loudness presets and EQs (shipped and own) with their main values\n"
     "  --tone <file> [more files]\n"
-    "        Long-term tone balance (60 Hz, 250 Hz, 3 kHz, 10 kHz against 1 kHz) and what the auto tone would\n"
-    "        correct at 100 % (6 dB at most, treble 3 dB).\n"
+    "        Long-term tone balance in the auto tone's ten bands (60 Hz .. 16 kHz, against 1 kHz) and what it would\n"
+    "        correct at 100 % on each of the EQ's ten points at their default frequencies (6 dB at most, treble and\n"
+    "        air 3 dB).\n"
     "  --measure <file.wav> [more files]\n"
     "        Integrated loudness, loudness range, max momentary / short-term, sample peak and true peak (16x),\n"
     "        per deck for 4-channel files.\n"
@@ -169,8 +170,15 @@ std::string padded(const std::string& s, size_t width); // below
 
 int tone(const std::vector<fs::path>& files) {
     int result = 0;
-    std::printf("%-50s %8s %8s %8s %8s   auto tone at 100 %%: bass low-mid presence treble\n", "file (balance in dB "
-                "against 1 kHz)", "60 Hz", "250 Hz", "3 kHz", "10 kHz");
+    // the ten points at their default frequencies, all in use
+    PresetValues points = defaultValues();
+    points[pToneBands] = kTonePoints;
+    std::printf("%-50s", "file (balance in dB against 1 kHz)");
+    for (int b = 0; b < kToneBands; ++b)
+        if (b != kToneAnchor) std::printf(" %6.0f", kToneBandHz[b]);
+    std::printf("   auto tone at 100 %%:");
+    for (int n = 0; n < kTonePoints; ++n) std::printf(" %6.0f", toneReadHz(points, n));
+    std::printf(" Hz\n");
     for (const fs::path& f : files) {
         WavData w;
         std::string err;
@@ -191,8 +199,23 @@ int tone(const std::vector<fs::path>& files) {
         toneBalance(mono.data(), n, w.sampleRate, bal);
         std::string name = pathText(f.filename());
         if (name.size() > 50) name = name.substr(0, 47) + "...";
-        std::printf("%s %8.1f %8.1f %8.1f %8.1f  ", padded(name, 50).c_str(), bal[0], bal[1], bal[3], bal[4]);
-        for (int b : {0, 1, 3, 4}) std::printf(" %+6.1f", clampd(kToneReference[b] - bal[b], b == 4 ? -3.0 : -6.0, b == 4 ? 3.0 : 6.0));
+        std::printf("%s", padded(name, 50).c_str());
+        double miss[kToneBands];
+        for (int b = 0; b < kToneBands; ++b) {
+            miss[b] = kToneReference[b] - bal[b];
+            if (b != kToneAnchor) std::printf(" %6.1f", bal[b]);
+        }
+        std::printf("%22s", "");
+        // each point's clamped want, then the gains the points share where they overlap - as the deck has them once
+        // the fit has settled
+        double want[kTonePoints], max[kTonePoints], gain[kTonePoints];
+        for (int k = 0; k < kTonePoints; ++k) {
+            max[k] = kTonePointGain[k] == pToneTreble || kTonePointGain[k] == pToneAir ? 3.0 : 6.0;
+            want[k] = gain[k] = clampd(toneErrorAt(miss, toneReadHz(points, k)), -max[k], max[k]);
+        }
+        const ToneFit fit = toneFitOf(points, w.sampleRate);
+        for (int sweep = 0; sweep < 2000; ++sweep) toneFitSweep(fit, want, max, gain);
+        for (int k = 0; k < kTonePoints; ++k) std::printf(" %+6.1f", gain[k]);
         std::printf("\n");
     }
     return result;
