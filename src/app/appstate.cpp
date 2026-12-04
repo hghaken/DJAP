@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "appstate.h"
 
+#include "settings.h"
+#include "settingslock.h"
+
 #include <windows.h>
 #include <shlobj.h>
 
 #include <cwchar>
 #include <fstream>
+#include <vector>
 
 namespace ap {
 
@@ -155,6 +159,51 @@ bool setStartWithWindows(bool on, std::string& err) {
     }
     if (s != ERROR_SUCCESS) err = "start with Windows not changed (registry error " + std::to_string(s) + ")";
     return s == ERROR_SUCCESS;
+}
+
+fs::path factoryResetCopy(const fs::path& ini) {
+    return ini.parent_path() / (ini.stem().wstring() + L"-before-factory-reset.ini");
+}
+
+bool copyBeforeFactoryReset(const fs::path& ini) {
+    std::error_code ec;
+    const SettingsLock lock; // not while another writer (a plug-in, the program) writes the file
+    if (!fs::exists(ini, ec)) return !ec;
+    fs::copy_file(ini, factoryResetCopy(ini), fs::copy_options::overwrite_existing, ec);
+    return !ec;
+}
+
+std::wstring factoryResetLoss(const Settings& s) {
+    std::wstring own;
+    auto names = [&](const wchar_t* kind, const std::vector<std::string>& n) {
+        if (n.empty()) return;
+        own += L"   " + std::wstring(kind) + L": ";
+        for (size_t i = 0; i < n.size() && i < 6; ++i) own += (i ? L", " : L"") + fromUtf8(n[i]);
+        if (n.size() > 6) own += L" and " + std::to_wstring(n.size() - 6) + L" more";
+        own += L"\n";
+    };
+    for (const PresetKind k : {PresetKind::Dynamics, PresetKind::Colour}) {
+        std::vector<std::string> n;
+        for (const Preset& p : s.list(k))
+            if (!p.shipped) n.push_back(p.name);
+        names(k == PresetKind::Colour ? L"EQs" : L"loudness presets", n);
+    }
+    std::vector<std::string> sounds;
+    for (const Sound& snd : s.sounds)
+        if (!snd.shipped) sounds.push_back(snd.name);
+    names(L"sounds", sounds);
+    return L"Every loudness preset and EQ goes back to its shipped values, and every shipped sound to its shipped "
+           L"loudness preset and EQ.\n\n" +
+           (own.empty() ? std::wstring(L"You have no loudness presets, EQs or sounds of your own: nothing is deleted.\n")
+                        : L"Deleted, for good - your own\n" + own);
+}
+
+std::wstring factoryResetDeckLine(const std::wstring& who, const std::string& sound) {
+    if (Settings::shippedSoundIndex(sound) >= 0) return {};
+    return who +
+           (sound.empty() ? std::wstring(L" plays a loudness preset and EQ chosen apart")
+                          : L" plays your sound \"" + fromUtf8(sound) + L"\"") +
+           L": it goes to " + fromUtf8(Settings::kDefaultSound) + L" (Medium, Neutral).\n";
 }
 
 std::string toUtf8(const std::wstring& s) {

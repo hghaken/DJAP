@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pluginsetup.h"
 
+#include "appstate.h"
 #include "deck.h"
 #include "placement.h"
 #include "plugin.h"
@@ -19,7 +20,7 @@ namespace {
 const wchar_t* const kClass = L"DJAPPluginSetup";
 HINSTANCE g_module = nullptr;
 bool g_registered = false;
-enum Id { idLook = 1, idOversampling, idTooltips, idUpdates, idClose, idLink };
+enum Id { idLook = 1, idOversampling, idTooltips, idUpdates, idClose, idLink, idFactory };
 
 } // namespace
 
@@ -50,7 +51,7 @@ void SetupWindow::show(HWND owner) {
         const DWORD style = WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
         dpi_ = owner ? GetDpiForWindow(owner) : 96;
         if (dpi_ == 0) dpi_ = 96;
-        RECT r{0, 0, px(540), px(258)};
+        RECT r{0, 0, px(540), px(302)};
         AdjustWindowRectExForDpi(&r, style, FALSE, 0, dpi_);
         hwnd_ = CreateWindowExW(WS_EX_CONTROLPARENT, kClass, L"Setup (DJAP plug-in)", style, CW_USEDEFAULT, CW_USEDEFAULT,
                                 r.right - r.left, r.bottom - r.top, owner, nullptr, g_module, this);
@@ -73,7 +74,7 @@ LRESULT CALLBACK SetupWindow::proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     const LRESULT r = w->handle(msg, wp, lp);
     if (msg == WM_NCDESTROY) {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-        w->hwnd_ = w->look_ = w->oversampling_ = w->link_ = w->tooltips_ = w->updates_ = w->close_ = nullptr;
+        w->hwnd_ = w->look_ = w->oversampling_ = w->link_ = w->tooltips_ = w->updates_ = w->factory_ = w->close_ = nullptr;
     }
     return r;
 }
@@ -120,11 +121,17 @@ void SetupWindow::create() {
     tooltips_ = make(L"BUTTON", L"Show tooltips", BS_AUTOCHECKBOX | WS_TABSTOP, idTooltips, 14, 112, 512, 24);
     updates_ = make(L"BUTTON", L"Look for a newer DJAP each time the DJ software loads the plug-in", BS_AUTOCHECKBOX | WS_TABSTOP,
                     idUpdates, 14, 138, 512, 24);
+    // Factory reset... with what it does beside it, as in the program's Setup window (client, 2026-12-04)
+    factory_ = make(L"BUTTON", L"Factory reset...", BS_OWNERDRAW | WS_TABSTOP, idFactory, 14, 172, 130, 28);
+    HWND factoryText = make(L"STATIC", L"Every loudness preset, EQ and sound back as shipped; your own ones are deleted "
+                                       L"(asks first)",
+                            SS_LEFT, 0, 154, 170, 372, 36);
     make(L"STATIC",
          L"The audio devices are the DJ software's. These settings, sounds and presets are the plug-in's own, apart "
          L"from the DJAP program's.",
-         SS_LEFT, 0, 14, 170, 512, 44);
-    close_ = make(L"BUTTON", L"Close", BS_OWNERDRAW | WS_TABSTOP, idClose, 440, 220, 86, 28);
+         SS_LEFT, 0, 14, 214, 512, 44);
+    close_ = make(L"BUTTON", L"Close", BS_OWNERDRAW | WS_TABSTOP, idClose, 440, 264, 86, 28);
+    theme::makeButton(factory_);
     theme::makeButton(close_);
     theme::makeCombo(look_);
     theme::makeCombo(oversampling_);
@@ -157,6 +164,14 @@ void SetupWindow::create() {
     tips_.add(updates_, L"Asks GitHub for a newer DJAP each time the DJ software loads the plug-in (the program has its "
                         L"own switch and asks once a day). A newer version is named on the plug-in's version line; "
                         L"About DJAP has the details.");
+    const wchar_t* factoryTip = L"Asks first, then: every shipped loudness preset and EQ gets its shipped values back, and "
+                                L"every shipped sound its shipped loudness preset and EQ. Your own loudness presets, EQs "
+                                L"and sounds are deleted; a plug-in that plays one of your own sounds goes to Lelystad - "
+                                L"every DJAP plug-in open in the DJ software. Look-ahead, oversampling, volume, Mono and "
+                                L"Bypass stay, and the DJAP program keeps its own settings. A copy of the plug-in's "
+                                L"settings file as it was is kept next to it.";
+    tips_.add(factory_, factoryTip);
+    tips_.add(factoryText, factoryTip);
 }
 
 void SetupWindow::refresh() {
@@ -175,6 +190,25 @@ void SetupWindow::refresh() {
     SendMessageW(updates_, BM_SETCHECK, plugin_->checkUpdates() ? BST_CHECKED : BST_UNCHECKED, 0);
 }
 
+// Factory reset...: the plug-in says what goes, which open plug-ins change sound and what stays; reset only after a yes
+// (No is the default button), then where the copy of the old settings is.
+void SetupWindow::factoryReset() {
+    const std::wstring q = plugin_->factoryResetQuestion();
+    const HWND self = hwnd_;
+    if (placement::messageBox(hwnd_, q.c_str(), L"Factory reset", MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) != IDYES)
+        return;
+    // the DJ software may have closed the plug-in's window - and this one with it - while the question was open
+    if (!IsWindow(self) || !plugin_) return;
+    const std::wstring error = plugin_->factoryReset();
+    if (!error.empty()) {
+        placement::messageBox(hwnd_, error.c_str(), L"Factory reset", MB_OK | MB_ICONERROR);
+        return;
+    }
+    const std::wstring done = L"The plug-in's loudness presets, EQs and sounds are as shipped now.\n\nThe settings as "
+                              L"they were are in:\n" + factoryResetCopy(plugin_->iniFile()).wstring();
+    placement::messageBox(hwnd_, done.c_str(), L"Factory reset", MB_OK | MB_ICONINFORMATION);
+}
+
 void SetupWindow::command(int id, int code) {
     if (!plugin_) return;
     if (id == idLook && code == CBN_SELCHANGE) {
@@ -191,6 +225,8 @@ void SetupWindow::command(int id, int code) {
         const bool updates = SendMessageW(updates_, BM_GETCHECK, 0, 0) == BST_CHECKED;
         plugin_->setSwitches(tips, updates);
         Tooltips::setEnabled(tips); // every window of this DLL, at once
+    } else if (id == idFactory && code == BN_CLICKED) { // (an owner-drawn button also sends its focus changes)
+        factoryReset();
     } else if (id == idClose && code == BN_CLICKED) {
         DestroyWindow(hwnd_);
     }

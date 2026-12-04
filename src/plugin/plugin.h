@@ -69,6 +69,12 @@ public:
     void setSnapToBands(bool on) { settings_.snapToBands = on; }  // the loudness and EQ windows couple with it too
     // The plug-in's Setup window: the two switches it shares with the program, merged into the settings file.
     void setSwitches(bool tooltips, bool checkUpdates);
+    // The plug-in's Setup window's Factory reset (docs/design.md 3.4): the question - what goes back, the own loudness
+    // presets, EQs and sounds deleted by name, the open plug-ins that change sound, where the copy goes - and the reset:
+    // the plug-in's settings file copied beside it, then every instance open in this process takes the shipped lists
+    // (Settings::factoryReset) with its sound's values, and saves. An error text, or empty.
+    std::wstring factoryResetQuestion();
+    std::wstring factoryReset();
     // The analysis window's scope, kept in the shared settings file (every instance's; merged as the switches).
     ScopeChoice scope() const { return settings_.scope[2]; }
     void setScope(bool input, int ms);
@@ -154,6 +160,7 @@ private:
     // and the receiving side of it.
     void shareState();
     void takeState(Plugin& from);
+    bool resetToShipped(); // this instance's part of factoryReset; false when the save failed
     int slot_ = 0; // this instance's number in the process (1 = the first one open); 0 before initialize
     void setLatencyFrom(double lookMs);
     void publishConfig(); // audio thread (or while inactive)

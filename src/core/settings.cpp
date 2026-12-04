@@ -335,6 +335,10 @@ void Settings::factoryReset() {
     sounds = shipped.sounds;
     for (int d = 0; d < 2; ++d)
         chooseSound(d, shippedSoundIndex(deck[d].sound) >= 0 ? deck[d].sound : std::string(kDefaultSound));
+    for (auto& [n, slot] : pluginSlots) { // the plug-in's instances (its file's decks), by the same rule
+        if (shippedSoundIndex(slot.sound) < 0) slot.sound = kDefaultSound;
+        shippedSoundParts(slot.sound, slot.preset, slot.colour);
+    }
 }
 
 int Settings::ownCount(PresetKind k) const {

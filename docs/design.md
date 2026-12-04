@@ -333,14 +333,28 @@ switches with what it does beside it. `Settings::factoryReset` takes the shipped
 preset and EQ with its shipped values, the twelve sounds with their shipped parts - so the own presets, EQs and sounds
 are gone; a deck on a shipped sound keeps it (now with its shipped parts), any other deck (an own sound, or parts
 chosen apart) takes the default sound, Lelystad. Own sounds go too: they are made of loudness presets and EQs, and an
-own sound on shipped parts would still be the user's setting. Nothing else changes - the audio, the decks' faders,
-Mono and Bypass, the switches, the windows' places, the plug-in's choices (`[Plugin]`) - and the plug-in's own
-settings file is not touched (the plug-in has no such button). The window asks first, naming the own presets, EQs and
-sounds and what each deck will play (No is the default button). The main window then copies the settings file to
-`<name>-before-factory-reset.ini` beside it (under the settings lock; a later reset replaces it; a copy that fails
-resets nothing), resets, saves the usual way (`saveMerged`: the own ones deleted since `base` leave the file), and lets
-the decks and the open loudness, EQ, Sound and spectrum windows follow (a window that showed a deleted preset shows
-the deck's, its title too - `EditWindow::refresh` now goes through `select`). `settings_test` "factory reset".
+own sound on shipped parts would still be the user's setting. The plug-in's kept choices per instance (`[Plugin]`,
+the decks of its own file) follow the same rule - sound, loudness preset and EQ; their look-ahead, oversampling, Mono
+and faders stay. Nothing else changes - the audio, the decks' faders, Mono and Bypass, the switches, the windows'
+places - and the other program's file is not touched. The window asks first, naming the own presets, EQs and sounds
+and what each deck will play (No is the default button; the text is `factoryResetLoss` / `factoryResetDeckLine` in
+`appstate.*`, shared with the plug-in). The main window then copies the settings file to
+`<name>-before-factory-reset.ini` beside it (`copyBeforeFactoryReset`: under the settings lock; a later reset replaces
+it; a copy that fails resets nothing), resets, saves the usual way (`saveMerged`: the own ones deleted since `base`
+leave the file), and lets the decks and the open loudness, EQ, Sound and spectrum windows follow (a window that showed
+a deleted preset shows the deck's, its title too - `EditWindow::refresh` now goes through `select`). `settings_test`
+"factory reset".
+
+The plug-in's Setup window has the same button (client, 2026-12-04: "plug-in too"), for its own file
+(`DJAP-Plugin.ini`; the program's is not touched). `Plugin::factoryReset`: every instance open in the process saves
+first (what it holds is in the copy), the file is copied to `DJAP-Plugin-before-factory-reset.ini`, then every
+instance resets its own copy of the lists - its deck by the rule from the sound it plays now (`soundName`) -, follows
+with its list parameters, values (told to the host, as a choice in the window), processing and windows, and saves as
+a guest: its `base_` still holds the own ones, so the merge deletes them, and no instance's deck keeps one alive (a
+guest's save brings back what its own deck uses). The question names each open instance that changes sound ("DJAP Deck
+2"). Not reached: a plug-in open in another DJ program at the same moment (another process) - its next save would bring
+back the own sound it plays; the manual says to close those first. `settings_test` "factory reset in the plug-in" (two
+instances saved as guests); the window tested in `editorhost` on a scratch file.
 
 ## 4. True-peak detection in the limiter
 
@@ -1400,7 +1414,8 @@ the logo"). Steinberg's plug-in SDK (v3.8.1, MIT since 3.8) in `third_party/vst3
   "a right-click with the Setup window and the About", as in the program): Setup... and About DJAP.... Setup is the
   plug-in's own (`pluginsetup.*`): look-ahead and oversampling (its parameters, as in its window) and the two
   switches it shares with the program - Show tooltips and the update check - merged into the settings file
-  (`saveMerged` takes a switch's change since the writer's last read, else keeps the file's; `settings_test`). No
+  (`saveMerged` takes a switch's change since the writer's last read, else keeps the file's; `settings_test`);
+  since 2026-12-04 Factory reset... of its own file (3.4). No
   devices: the DJ software chooses the plug-in's input and output. On the brushed metal (`theme.*`); tooltips on every control. Its own common controls 6 through the DLL's
   manifest and `ISOLATION_AWARE_ENABLED`. The window classes and GDI+ live while a window of the DLL is open and are
   removed with the last one (a class left behind would point into an unloaded DLL).

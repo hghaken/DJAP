@@ -1038,6 +1038,59 @@ void Plugin::setSwitches(bool tooltips, bool checkUpdates) {
     saveSettings(); // as a guest: these two (changed since base_) and nothing else of the program's
 }
 
+// Factory reset (client, 2026-12-04: the program's button, "plug-in too"): the instances open in this process are the
+// plug-in's decks - each one's line when it changes sound.
+std::wstring Plugin::factoryResetQuestion() {
+    saveSettings(); // the lists as the file has them now (another instance may have made a preset meanwhile)
+    std::wstring q = factoryResetLoss(settings_);
+    std::wstring decks;
+    for (const auto& [n, p] : liveInstances())
+        decks += factoryResetDeckLine(L"DJAP Deck " + std::to_wstring(n) + (p == this ? L" (this plug-in)" : L""),
+                                      p->soundName());
+    if (!decks.empty()) q += L"\n" + decks;
+    q += L"\nEvery DJAP plug-in open in the DJ software follows. The look-ahead, oversampling, volume, Mono and Bypass "
+         L"and the windows stay as they are; the DJAP program keeps its own settings.";
+    if (!ini_.empty())
+        q += L"\nA copy of the plug-in's settings file as it is now is kept:\n" + factoryResetCopy(ini_).wstring();
+    return q + L"\n\nReset now?";
+}
+
+std::wstring Plugin::factoryReset() {
+    if (ini_.empty()) return L"The plug-in has no settings file (Windows names no AppData folder), so nothing was reset.";
+    std::vector<Plugin*> all;
+    for (const auto& [n, p] : liveInstances()) all.push_back(p);
+    if (std::find(all.begin(), all.end(), this) == all.end()) all.push_back(this);
+    for (Plugin* p : all) p->saveSettings(); // what each one holds is in the file - and in the copy
+    if (!copyBeforeFactoryReset(ini_))
+        return L"The settings file could not be copied, so nothing was reset:\n" + factoryResetCopy(ini_).wstring();
+    bool saved = true;
+    for (Plugin* p : all) saved = p->resetToShipped() && saved;
+    if (!saved) return L"Reset, but the settings file could not be saved:\n" + ini_.wstring();
+    return {};
+}
+
+// Each instance its own lists (its copy of the file's) and its sound by the rule; its base_ still holds the own presets,
+// EQs and sounds, so the merged save deletes them from the file, and no instance's choice keeps one alive.
+bool Plugin::resetToShipped() {
+    settings_.deck[0].sound = soundName(); // the sound it plays now (the kept one where it still holds the two)
+    settings_.factoryReset();
+    listsChanged(); // the list parameters' names and this instance's places in them; the window's and Sound window's lists
+    fromWindow_ = true; // the values are told to the host, as a choice in the window
+    loadPresetIntoController(false);
+    loadPresetIntoController(true);
+    fromWindow_ = false;
+    tellHost(kPresetId);
+    tellHost(kColourId);
+    publishToProcessor();
+    rememberChoice(false);
+    const bool ok = saveSettings();
+    if (editor_) editor_->refresh(); // an own preset shown there is gone: this plug-in's in its place
+    if (colourEditor_) colourEditor_->refresh();
+    if (soundWindow_) soundWindow_->refresh();
+    if (view_) view_->refresh();
+    return ok;
+}
+
 void Plugin::choose(bool colour, int index) {
     const std::vector<Preset>& items = colour ? settings_.colours : settings_.presets;
     if (index < 0 || index >= static_cast<int>(items.size())) return;

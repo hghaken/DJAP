@@ -1252,6 +1252,23 @@ void factoryReset(const fs::path& dir) {
     s.outDevice[0] = "Speakers";
     s.windows["Setup"] = WindowPlace{10, 20, 600, 500, false};
     s.snapToBands = true;
+    // the plug-in's kept choices: on the own sound, on a shipped sound with a changed part, on parts no sound holds
+    PluginSlot own;
+    own.sound = "Feest";
+    own.preset = "Mine";
+    own.colour = "My EQ";
+    own.lookAheadMs = 3.0;
+    own.gainL = -4.0;
+    PluginSlot zwolle;
+    zwolle.sound = "Zwolle";
+    zwolle.preset = "Loud";
+    zwolle.colour = "Auto";
+    zwolle.mono = true;
+    PluginSlot apart;
+    apart.sound.clear();
+    apart.preset = "Loud";
+    apart.colour = "Neutral";
+    s.pluginSlots = {{1, own}, {2, zwolle}, {3, apart}};
     CHECK(s.ownCount(PresetKind::Dynamics) == 1 && s.ownCount(PresetKind::Colour) == 1 && s.ownSoundCount() == 1);
 
     const fs::path file = dir / "factory.ini";
@@ -1281,6 +1298,14 @@ void factoryReset(const fs::path& dir) {
         CHECK(x->deck[0].gainL == -6.0 && !x->deck[0].gainLink && x->deck[1].mono && !x->deck[1].processing);
         CHECK(x->api == "WASAPI" && x->outDevice[0] == "Speakers" && x->snapToBands);
         CHECK(x->windows.count("Setup") && x->windows.at("Setup") == (WindowPlace{10, 20, 600, 500, false}));
+        // the plug-in's instances by the same rule; their look-ahead, faders and Mono stay
+        CHECK(x->pluginSlots.size() == 3);
+        if (x->pluginSlots.size() != 3) continue;
+        const PluginSlot &a = x->pluginSlots.at(1), &b = x->pluginSlots.at(2), &c = x->pluginSlots.at(3);
+        CHECK(a.sound == "Lelystad" && a.preset == "Medium" && a.colour == "Neutral" && a.lookAheadMs == 3.0 &&
+              a.gainL == -4.0);
+        CHECK(b.sound == "Zwolle" && b.preset == "Medium" && b.colour == "Auto" && b.mono);
+        CHECK(c.sound == "Lelystad" && c.preset == "Medium" && c.colour == "Neutral");
     }
     const std::string text = after.toText();
     CHECK(text.find("[Preset Mine]") == std::string::npos && text.find("[Colour My EQ]") == std::string::npos);
@@ -1292,6 +1317,38 @@ void factoryReset(const fs::path& dir) {
     CHECK(plain.ownCount(PresetKind::Dynamics) == 0 && plain.ownSoundCount() == 0);
     plain.factoryReset();
     CHECK(plain.toText() == plainText);
+
+    // the plug-in (Plugin::factoryReset): two instances open, each with its own copy of the file and its own base, each
+    // one deck (its slot's choice), each resets and saves as a guest - the first deletes the own ones from the file,
+    // the second (its deck had been on the own sound too) does not bring them back
+    std::printf("-- factory reset in the plug-in: two instances, saved as guests\n");
+    const fs::path pluginFile = dir / "factory-plugin.ini";
+    CHECK(s.save(pluginFile));
+    Settings inst[2], instBase[2];
+    for (int i = 0; i < 2; ++i) {
+        CHECK(inst[i].load(pluginFile));
+        instBase[i] = inst[i];
+        inst[i].decks = 1;
+        inst[i].deck[0] = DeckSettings();
+        inst[i].deck[1] = DeckSettings();
+        const PluginSlot& kept = inst[i].pluginSlots.at(1); // linked: both on the first one's choice, the own sound
+        CHECK(inst[i].chooseSound(0, kept.sound));
+    }
+    for (int i = 0; i < 2; ++i) {
+        inst[i].factoryReset();
+        CHECK(inst[i].deck[0].sound == "Lelystad" && inst[i].deck[0].preset == "Medium");
+        CHECK(inst[i].saveMerged(pluginFile, instBase[i], Settings::SaveRole::Guest));
+    }
+    Settings pluginAfter;
+    CHECK(pluginAfter.load(pluginFile));
+    CHECK(pluginAfter.ownCount(PresetKind::Dynamics) == 0 && pluginAfter.ownCount(PresetKind::Colour) == 0 &&
+          pluginAfter.ownSoundCount() == 0);
+    CHECK(pluginAfter.find("Loud") &&
+          pluginAfter.find("Loud")->values == Settings::shippedValues("Loud", PresetKind::Dynamics));
+    CHECK(pluginAfter.pluginSlots.count(1) && pluginAfter.pluginSlots.at(1).sound == "Lelystad" &&
+          pluginAfter.pluginSlots.at(1).lookAheadMs == 3.0);
+    CHECK(pluginAfter.pluginSlots.count(2) && pluginAfter.pluginSlots.at(2).sound == "Zwolle" &&
+          pluginAfter.pluginSlots.at(2).preset == "Medium" && pluginAfter.pluginSlots.at(2).mono);
 }
 
 int main() {

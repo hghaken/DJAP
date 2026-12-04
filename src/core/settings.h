@@ -201,8 +201,9 @@ public:
     // Factory reset (client, 2026-12-04: "a factory reset button in the Setup window: it resets ALL loudness and EQ
     // settings, and deletes all the user's loudness and EQ settings"): every shipped loudness preset and EQ gets its
     // shipped values back and every shipped sound its shipped parts; the user's own presets, EQs and sounds are
-    // deleted. A deck on a shipped sound keeps it, any other deck takes the default sound. Nothing else changes: the
-    // audio, the decks' volume, Mono and Bypass, the windows, the plug-in's choices.
+    // deleted. A deck on a shipped sound keeps it, any other deck takes the default sound; the plug-in's kept choices
+    // per instance (pluginSlots: the decks of its own file) likewise. Nothing else changes: the audio, the decks'
+    // volume, Mono and Bypass, the windows, the plug-in's look-ahead, oversampling, Mono and faders.
     void factoryReset();
     // What a factory reset deletes: the own loudness presets, EQs and sounds.
     int ownCount(PresetKind k) const;

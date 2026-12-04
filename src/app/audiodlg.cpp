@@ -824,37 +824,11 @@ bool AudioWindow::startAudio(bool askExclusive) {
 // default button); then says where the copy of the old settings is.
 void AudioWindow::factoryReset() {
     if (!factoryReset_) return;
-    // the own ones by name, per kind (at most six names, then how many more)
-    std::wstring own;
-    auto names = [&](const wchar_t* kind, const std::vector<std::string>& n) {
-        if (n.empty()) return;
-        own += L"   " + std::wstring(kind) + L": ";
-        for (size_t i = 0; i < n.size() && i < 6; ++i) own += (i ? L", " : L"") + fromUtf8(n[i]);
-        if (n.size() > 6) own += L" and " + std::to_wstring(n.size() - 6) + L" more";
-        own += L"\n";
-    };
-    for (const PresetKind k : {PresetKind::Dynamics, PresetKind::Colour}) {
-        std::vector<std::string> n;
-        for (const Preset& p : settings_.list(k))
-            if (!p.shipped) n.push_back(p.name);
-        names(k == PresetKind::Colour ? L"EQs" : L"loudness presets", n);
-    }
-    std::vector<std::string> soundNames;
-    for (const Sound& s : settings_.sounds)
-        if (!s.shipped) soundNames.push_back(s.name);
-    names(L"sounds", soundNames);
-    std::wstring q = L"Every loudness preset and EQ goes back to its shipped values, and every shipped sound to its "
-                     L"shipped loudness preset and EQ.\n\n";
-    q += own.empty() ? L"You have no loudness presets, EQs or sounds of your own: nothing is deleted.\n"
-                     : L"Deleted, for good - your own\n" + own;
+    std::wstring q = factoryResetLoss(settings_); // what goes back, the own ones by name (appstate.h)
     std::wstring decks;
     for (int d = 0; d < settings_.decks; ++d) { // a deck on an own sound (or on parts no sound holds) changes sound
-        const std::string& sound = settings_.deck[d].sound;
-        if (Settings::shippedSoundIndex(sound) >= 0) continue;
-        const std::wstring who = settings_.decks == 1 ? L"The channel" : d == 0 ? L"Deck A" : L"Deck B";
-        decks += who + (sound.empty() ? std::wstring(L" plays a loudness preset and EQ chosen apart")
-                                      : L" plays your sound \"" + fromUtf8(sound) + L"\"") +
-                 L": it goes to " + fromUtf8(Settings::kDefaultSound) + L" (Medium, Neutral).\n";
+        decks += factoryResetDeckLine(settings_.decks == 1 ? L"The channel" : d == 0 ? L"Deck A" : L"Deck B",
+                                      settings_.deck[d].sound);
         if (settings_.linkPresets) break; // deck B follows deck A
     }
     if (!decks.empty()) q += L"\n" + decks;

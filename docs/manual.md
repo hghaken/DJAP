@@ -593,8 +593,9 @@ Under the switches, **Factory reset...** puts the loudness presets, EQs and soun
   Neutral); a deck on a shipped sound keeps it, with its shipped loudness preset and EQ.
 
 Nothing else changes: the audio settings, the decks' Volume faders, Mono and Bypass, the switches and the windows'
-places stay. The plug-in keeps its own settings (9.3). DJAP asks first and names what will be deleted (*No* is the
-default button). Before the reset it keeps a copy of the settings file as it is, beside it:
+places stay. The plug-in keeps its own settings (9.3); its Setup window has a Factory reset of its own (9.2). DJAP
+asks first and names what will be deleted (*No* is the default button). Before the reset it keeps a copy of the
+settings file as it is, beside it:
 `DJAP-before-factory-reset.ini` (in `%APPDATA%\DJAP` for an installation; a later reset replaces it). To go back:
 close DJAP (right-click: *Shutdown*), delete `DJAP.ini` and rename the copy to `DJAP.ini` (chapter 13).
 
@@ -1316,8 +1317,14 @@ The window is one deck strip of the program:
     open in the DJ software (deck 1 is the first one opened) keep the same loudness preset, EQ, every value,
     look-ahead, oversampling and Mono: switched on, deck 2 takes deck 1's, and after that a change in either plug-in
     sets both (as "Deck A and deck B use the same loudness preset and EQ" in the program, 5.2); Bypass stays each
-    deck's own; **Show tooltips** and the **update check** - the plug-in's own; the program has its own two. There
-    are no audio devices: the DJ software chooses the plug-in's input and output.
+    deck's own; **Show tooltips** and the **update check** - the plug-in's own; the program has its own two;
+    **Factory reset...** - as the program's (5.5), in the plug-in's own settings: every shipped loudness preset, EQ
+    and sound back as shipped, your own ones deleted (DJAP asks first, naming them), for every DJAP plug-in open in
+    the DJ software - one that plays an own sound (or a loudness preset and EQ chosen apart) goes to Lelystad, one on a
+    shipped sound keeps it. Look-ahead, oversampling, the faders, Mono and Bypass stay, and the program's settings are
+    not touched. The plug-in's file as it was is kept beside it, `DJAP-Plugin-before-factory-reset.ini`. Close the
+    plug-ins in any other DJ program first: one still open there would save the own sound it plays back into the
+    file. There are no audio devices: the DJ software chooses the plug-in's input and output.
   - **About DJAP** - the version, the settings file in use, the copyright and licences, the update check (9.4), a
     Disclaimer button and a link to DJAP's GitHub page.
 
