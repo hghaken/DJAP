@@ -885,8 +885,8 @@ void AnalysisWindow::paintChain(HDC dc, int d, const RECT& p, bool live) {
                                                                                              : met.limiterDb;
             val = -red;
         }
-        // bypassed: a step's lamp stays dark and its bar grey - it runs on unheard (the input and output rows are
-        // what comes in and what goes out, and keep their colours)
+        // bypassed: a step's lamp stays dark and its bar grey - it runs on unheard (the whole row is turned grey
+        // afterwards too: greyOut at the end of paintDeck)
         const bool unheard = bypassed && row.kind != RowKind::level;
         const bool acting = known && on && !unheard && row.kind != RowKind::level && std::fabs(val) >= 0.1;
         // lamp: lit while the step changes the sound by 0.1 dB or more
