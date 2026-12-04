@@ -66,6 +66,7 @@ public:
     bool tooltips() const { return settings_.showTooltips; } // the program's switch (read from the settings file)
     bool checkUpdates() const { return settings_.checkUpdates; } // the program's daily-check switch, likewise
     bool snapToBands() const { return settings_.snapToBands; }   // the spectrum window's start (not saved by the plug-in)
+    void setSnapToBands(bool on) { settings_.snapToBands = on; }  // the loudness and EQ windows couple with it too
     // The plug-in's Setup window: the two switches it shares with the program, merged into the settings file.
     void setSwitches(bool tooltips, bool checkUpdates);
     // The analysis window's scope, kept in the shared settings file (every instance's; merged as the switches).

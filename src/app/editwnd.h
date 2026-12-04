@@ -42,6 +42,13 @@ public:
     void show(HWND owner, const std::string& preset, int deck, const std::string& tab = {});
     // Values or presets changed elsewhere (the main window's bass sliders).
     void refresh();
+    // The values of the shown preset changed elsewhere (the other window's coupled change): rows and graphs follow.
+    void valuesChanged() {
+        if (hwnd_) updateRows();
+    }
+    // Called when a change here moved the deck's other half too - Snap to bands couples the EQ's points to the MB
+    // Compressor's splits (applyCoupled): the owner lets the other window follow.
+    void onOtherChanged(std::function<void()> f) { otherChanged_ = std::move(f); }
     // The tabs with graphs (levgraph.h, noisegraph.h, compgraph.h, mbgraph.h, dessgraph.h, widthgraph.h, limgraph.h;
     // in the EQ window tonegraph.h, autograph.h) draw the audio of the deck the window was opened from behind their
     // curves: where it comes from (the analysis window's source; null: no live audio), and the owner's timer.
@@ -108,6 +115,7 @@ private:
 
     Settings& settings_;
     Changed onChange_;
+    std::function<void()> otherChanged_; // onOtherChanged
     PresetKind kind_;
     HWND hwnd_ = nullptr, owner_ = nullptr;
     HWND presetLabel_ = nullptr, preset_ = nullptr, saveAs_ = nullptr, rename_ = nullptr, delete_ = nullptr,

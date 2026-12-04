@@ -575,7 +575,18 @@ the tone bands equal to the density bands"; chosen over replacing the colour's s
 would tie a colour to a preset's band layout): a handle per density band - its fixed gain (Band N gain, -12..+12 dB)
 on the EQ scale over exactly the band's range - dragged up and down (the deck's preset; double-click 0 dB); and
 "Snap to bands" (`[Window] SnapToBands`): a dragged colour point within 10 px of a split (and the split within the
-section's frequency range) takes the split's frequency exactly. Reset preset / Reset colour buttons (client,
+section's frequency range) takes the split's frequency exactly - and since 2026-12-04 (client: "couple them, also when
+I change the number of bands in the MB Compressor - everything must be dynamic") the two stay coupled: a point whose
+frequency is a used split's (within 0.5 %) moves with it, in every window, by one rule (`applyCoupled` in params.h,
+`settings_test` "coupled"): the point moved - the spectrum window, the Tone tab, the bass frequency slider - takes its
+split along (the split rules may stop it; the point stays on it); a split moved - the MB Compressor tab, or pushed by a
+neighbour - takes its point along; a new band count loads that count's default splits and puts each coupled point on
+the new split nearest to its old one; a split out of the point's range lets it go. The loudness preset and the EQ
+both change (each used by more sounds, which change along - the client's choice, told before). Called by
+`EditWindow::setValue` (when the window shows the deck's own preset; the other window follows through
+`onOtherChanged` / `valuesChanged`), `SettingsSpectrum::set`, `bass::apply`, and the plug-in's `Spectrum::set` (its
+own values; `Plugin::setSnapToBands` gives its loudness and EQ windows the spectrum window's switch). The earlier
+design note above ("would tie a colour to a preset's band layout") is the reason it is only with Snap to bands on. Reset preset / Reset colour buttons (client,
 2026-10-26): `Settings::resetPreset` of the deck's preset or colour, after the same question as the preset window's. The plug-in's meter panel
 shows the bands the same way (lines); a click on its spectrum opens the Density tab.
 The meter panel's spectrum: 4096-point FFT, Hann window, a frame every 2048 samples, power averaged over

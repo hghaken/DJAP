@@ -120,7 +120,7 @@ private:
         const wchar_t* resetTip(bool colour) const override;
         std::wstring hint(int d) const override;
         bool snapToBands() const override { return snap_; }
-        void setSnapToBands(bool on) override { snap_ = on; }
+        void setSnapToBands(bool on) override; // also the plug-in's loudness and EQ windows' (Plugin::setSnapToBands)
         int averageMs() const override;
         void setAverageMs(int ms) override;
         bool snap_ = false; // from the settings file when the window opens; not saved by the plug-in

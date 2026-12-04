@@ -141,6 +141,16 @@ MainWindow::MainWindow(Settings& settings, std::filesystem::path iniFile, AudioI
       spectrumWindow_(spectrumSource_) {
     editor_.setLive(&graphs_); // the tabs' graphs draw the deck's audio
     colourEditor_.setLive(&graphs_);
+    // Snap to bands: a split moved in the loudness window moves an EQ point, an EQ point a split - the other window
+    // and the spectrum window follow
+    editor_.onOtherChanged([this] {
+        colourEditor_.valuesChanged();
+        spectrumWindow_.refresh();
+    });
+    colourEditor_.onOtherChanged([this] {
+        editor_.valuesChanged();
+        spectrumWindow_.refresh();
+    });
     // a click on a step in the analysis window: that deck's preset (or colour) window on the step's tab
     for (int d = 0; d < 2; ++d) analysisWindow_.setScope(d, settings_.scope[d].input, settings_.scope[d].ms);
     analysisWindow_.onScopeChanged([this](int d, bool input, int ms) {

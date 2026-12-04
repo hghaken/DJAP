@@ -92,8 +92,10 @@ bool apply(Settings& s, int deck, int k, int pos) {
     Preset* p = s.find(s.deck[deck].preset);
     Preset* c = s.find(s.deck[deck].colour, PresetKind::Colour);
     if (!p || !c) return false;
-    for (const auto& [param, value] : changes(k, pos))
-        (isColourParam(param) ? c->values : p->values)[static_cast<size_t>(param)] = value;
+    // with Snap to bands the bass point takes the MB Compressor's split it sits on along (applyCoupled)
+    PresetValues both = s.deckValues(deck);
+    for (const int i : applyCoupled(both, changes(k, pos), s.snapToBands))
+        (isColourParam(i) ? c->values : p->values)[static_cast<size_t>(i)] = both[static_cast<size_t>(i)];
     normaliseValues(p->values);
     normaliseValues(c->values);
     return true;

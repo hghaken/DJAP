@@ -870,7 +870,9 @@ in which every value is set, with the music of the deck in them.
 - **Bands** - the bands over the music's spectrum (grey).
   - The number of bands: **-** and **+** in the graph's top line (or the mouse wheel over the number).
   - The **splits** are the upright dashed lines, each with its frequency: drag a line left or right. The splits keep
-    their order and their distance: one that is moved past its neighbour pushes it along.
+    their order and their distance: one that is moved past its neighbour pushes it along. With **Snap to bands** on
+    (8.2) an EQ point that sits on a split moves with it - also when the number of bands changes: the point goes to
+    the new split nearest to it.
   - A band's fixed **gain** is the orange line in the band: drag it up or down (or its round mark).
   - The thick line is the band's gain at this moment - its fixed gain plus what the stage does: under the orange
     line the band is turned down, above it lifted.
@@ -1187,8 +1189,14 @@ while the deck is bypassed; its points still drag):
   to the EQ's four tone sections.
 - **Reset loudness** and **Reset EQ** set every value of the deck's loudness preset or EQ back, as the buttons in the
   loudness and EQ windows do: a shipped one to its shipped values, your own to the defaults (asks first).
-- **Snap to bands** (lit = on, remembered): an EQ point dragged near a band split sits exactly on it (the split
-  lights up), so a tone section can start where an MB Compressor band does. A split outside a section's range is skipped.
+- **Snap to bands** (lit = on, remembered): couples the EQ's points to the MB Compressor's band splits. An EQ point
+  dragged near a split sits exactly on it (the split lights up), so a tone section starts where an MB Compressor band
+  does - and from then on the two move together, in every window: drag the point (here, in the EQ window's Tone tab,
+  or with the Bass frequency slider) and its split goes along; drag the split in the loudness window's MB Compressor
+  tab, or let a moved neighbour push it, and the point goes along; change the number of bands and each coupled point
+  moves to the new split nearest to it. Where a split leaves a point's range (bass 40 - 250 Hz, low-mid 150 - 1000 Hz,
+  presence 1 - 6 kHz, treble 3 - 16 kHz) the two come apart. The split belongs to the loudness preset and the point to
+  the EQ, so every sound that uses either changes along. Off: points and splits move on their own.
 - **Averaging** (remembered): how long the *original* and *processed* lines are averaged - None, 0.1, 0.2, 0.3 (the
   default), 0.5, 1 or 2 s. Short follows the music at once but jumps; long is calm but lags behind: with 0.3 s a
   sudden drop of 20 dB still shows only 3 dB lower a quarter of a second later. The meter panel's spectrum follows the

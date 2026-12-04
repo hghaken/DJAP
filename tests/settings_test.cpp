@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -1151,12 +1152,88 @@ void sounds(const fs::path& dir) {
     std::printf("   twelve shipped; chosen, changed, reset, own ones made, renamed and deleted; old files; merged\n");
 }
 
+// "Snap to bands" couples the EQ's points to the MB Compressor's splits (client, 2026-12-04: "couple them, also when I
+// change the number of bands - everything must be dynamic"): applyCoupled, the one rule of every window.
+void coupled() {
+    std::printf("-- the EQ's points coupled to the MB Compressor's splits\n");
+    PresetValues v = defaultValues();
+    v[pDensBands] = 5;
+    loadDefaultSplits(v, 5);
+    const double s0 = v[pDensSplit1], s1 = v[pDensSplit2], s2 = v[pDensSplit3], s3 = v[pDensSplit4];
+    std::printf("   5 bands: splits %.0f / %.0f / %.0f / %.0f Hz\n", s0, s1, s2, s3);
+    // the low-mid point on split 2, the presence point on split 3; bass and treble free
+    v[pToneLowMidFreq] = s1;
+    v[pTonePresenceFreq] = s2;
+    v[pToneBassFreq] = 100.0;
+    {
+        // the point moved: its split goes along, the free point and the other splits stay
+        PresetValues w = v;
+        const std::vector<int> ch = applyCoupled(w, {{pToneLowMidFreq, s1 * 1.2}}, true);
+        CHECK(w[pToneLowMidFreq] == s1 * 1.2 && w[pDensSplit2] == s1 * 1.2);
+        CHECK(w[pDensSplit1] == s0 && w[pDensSplit3] == s2 && w[pToneBassFreq] == 100.0 && ch.size() == 2);
+        // without Snap to bands: the point alone
+        PresetValues x = v;
+        applyCoupled(x, {{pToneLowMidFreq, s1 * 1.2}}, false);
+        CHECK(x[pToneLowMidFreq] == s1 * 1.2 && x[pDensSplit2] == s1);
+    }
+    {
+        // the split moved (the MB Compressor's tab): its point goes along
+        PresetValues w = v;
+        applyCoupled(w, {{pDensSplit3, s2 * 0.9}}, true);
+        CHECK(w[pDensSplit3] == s2 * 0.9 && w[pTonePresenceFreq] == s2 * 0.9 && w[pToneLowMidFreq] == s1);
+    }
+    {
+        // a split pushed by its neighbour (splits stay 1.25x apart): the point on it goes along; a point whose split
+        // leaves the point's range stays where it is - the two come apart
+        PresetValues w = v;
+        applyCoupled(w, {{pDensSplit3, 220.0}}, true); // split 3 down to 220 Hz pushes split 2 down to 176
+        std::printf("   split 3 dragged to 220 Hz: splits %.0f / %.0f, low-mid %.0f, presence %.0f Hz\n", w[pDensSplit2],
+                    w[pDensSplit3], w[pToneLowMidFreq], w[pTonePresenceFreq]);
+        CHECK(std::fabs(w[pDensSplit2] - 176.0) < 1e-9 && w[pToneLowMidFreq] == w[pDensSplit2]);
+        CHECK(w[pTonePresenceFreq] == s2); // 220 Hz is under the presence range (1 - 6 kHz)
+    }
+    {
+        // a point dragged onto the next split: its split goes along and pushes that one up, with the point on it
+        PresetValues w = v;
+        w[pToneTrebleFreq] = s3; // the treble point on split 4 too
+        applyCoupled(w, {{pTonePresenceFreq, s3}}, true);
+        std::printf("   presence dragged onto split 4: splits %.0f / %.0f, presence %.0f, treble %.0f Hz\n",
+                    w[pDensSplit3], w[pDensSplit4], w[pTonePresenceFreq], w[pToneTrebleFreq]);
+        CHECK(w[pDensSplit3] == s3 && w[pTonePresenceFreq] == s3 && w[pDensSplit4] == s3 * 1.25 &&
+              w[pToneTrebleFreq] == s3 * 1.25);
+    }
+    {
+        // a new band count: the default splits of 7 bands, each coupled point on the new split nearest to its old one
+        PresetValues w = v;
+        applyCoupled(w, {{pDensBands, 7}}, true);
+        auto nearestTo = [&](double f) {
+            double best = w[pDensSplit1];
+            for (int k = 1; k < 6; ++k)
+                if (std::fabs(std::log(w[pDensSplit1 + k] / f)) < std::fabs(std::log(best / f))) best = w[pDensSplit1 + k];
+            return best;
+        };
+        std::printf("   7 bands: the points at %.0f / %.0f Hz (were %.0f / %.0f)\n", w[pToneLowMidFreq],
+                    w[pTonePresenceFreq], s1, s2);
+        CHECK(w[pDensBands] == 7 && w[pToneLowMidFreq] == nearestTo(s1) && w[pTonePresenceFreq] == nearestTo(s2));
+        CHECK(w[pToneBassFreq] == 100.0);
+        // back to 5: on 5's splits again
+        applyCoupled(w, {{pDensBands, 5}}, true);
+        CHECK(w[pToneLowMidFreq] == w[pDensSplit2] || w[pToneLowMidFreq] == w[pDensSplit1] ||
+              w[pToneLowMidFreq] == w[pDensSplit3]);
+        // one band: no split left - the points stay where they are
+        PresetValues one = v;
+        applyCoupled(one, {{pDensBands, 1}}, true);
+        CHECK(one[pToneLowMidFreq] == s1 && one[pTonePresenceFreq] == s2);
+    }
+}
+
 int main() {
     const fs::path dir = tempDir();
     defaults();
     sounds(dir);
     savedValues(dir);
     positions();
+    coupled();
     roundTrip(dir);
     presetRules();
     handEdited();

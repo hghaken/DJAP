@@ -147,11 +147,18 @@ void PluginView::Spectrum::choose(int, bool colour, int index) {
 
 void PluginView::Spectrum::set(int, const std::vector<std::pair<int, double>>& values, bool) {
     if (!view_.plugin_) return;
-    for (const auto& [param, value] : values) view_.plugin_->editPlain(paramId(param), value);
+    // with Snap to bands an EQ point takes the MB Compressor's split it sits on along (applyCoupled)
+    PresetValues now = view_.plugin_->currentValues();
+    for (const int i : applyCoupled(now, values, snap_)) view_.plugin_->editPlain(paramId(i), now[static_cast<size_t>(i)]);
     view_.refresh(); // the bass sliders of the plug-in's window follow
 }
 
 void PluginView::Spectrum::setBass(int d, int slider, int pos, bool save) { set(d, bass::changes(slider, pos), save); }
+
+void PluginView::Spectrum::setSnapToBands(bool on) {
+    snap_ = on;
+    if (view_.plugin_) view_.plugin_->setSnapToBands(on);
+}
 
 void PluginView::Spectrum::reset(int d, bool colour, HWND owner) {
     const int i = chosen(d, colour);

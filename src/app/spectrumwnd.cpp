@@ -43,7 +43,9 @@ const wchar_t* const kTipText[kTips] = {
     L"follow).",
     L"The deck whose spectrum and EQ are shown.",
     L"Snap to bands (lit): an EQ point dragged near an MB Compressor band split sits exactly on it, so a tone section "
-    L"starts where an MB Compressor band does.",
+    L"starts where an MB Compressor band does - and from then on the two move together, in every window: the point "
+    L"takes its split along, the split (the MB Compressor tab) its point, and a new number of bands puts the point on "
+    L"the new split nearest to it. A split outside the point's range lets it go. Off: each on its own.",
     L"", // Reset loudness, Reset colour: the source's (SpectrumSource::resetTip)
     L"",
 };
@@ -121,9 +123,10 @@ bool SettingsSpectrum::editable(int d, bool colour) const {
 void SettingsSpectrum::set(int d, const std::vector<std::pair<int, double>>& values, bool save) {
     Preset* p = settings_.find(settings_.deck[d].preset);
     Preset* c = settings_.find(settings_.deck[d].colour, PresetKind::Colour);
-    for (const auto& [param, value] : values) {
-        Preset* to = isColourParam(param) ? c : p;
-        if (to) to->values[static_cast<size_t>(param)] = value;
+    if (p && c) { // with Snap to bands an EQ point takes the MB Compressor's split it sits on along (applyCoupled)
+        PresetValues both = settings_.deckValues(d);
+        for (const int i : applyCoupled(both, values, settings_.snapToBands))
+            (isColourParam(i) ? c : p)->values[static_cast<size_t>(i)] = both[static_cast<size_t>(i)];
     }
     if (changed_) changed_(save); // (no values: the end of a drag - saved now)
 }

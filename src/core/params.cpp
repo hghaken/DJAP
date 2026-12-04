@@ -447,6 +447,68 @@ void enforceSplits(PresetValues& v, int changed) {
 
 void enforceNoiseSplits(PresetValues& v, int changed) { enforceSplitsAt(v, pNoiseSplit1, kNoiseSplits, changed); }
 
+std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, double>>& changes, bool couple) {
+    const PresetValues before = v;
+    auto usedSplits = [](const PresetValues& x) {
+        return std::min(kMaxBands, std::max(1, static_cast<int>(std::lround(x[pDensBands])))) - 1;
+    };
+    auto split = [](int k) { return static_cast<size_t>(pDensSplit1 + k); };
+    auto pointOf = [](int n) { return static_cast<size_t>(kTonePointFreq[n]); };
+    auto apart = [](double a, double b) { return a > 0.0 && b > 0.0 ? std::fabs(std::log(a / b)) : 1e9; };
+    // the pairs as they are: each point on the used split it sits on
+    int pairOf[kTonePoints];
+    for (int n = 0; n < kTonePoints; ++n) {
+        pairOf[n] = -1;
+        if (!couple) continue;
+        for (int k = 0; k < usedSplits(before); ++k)
+            if (apart(before[pointOf(n)], before[split(k)]) <= std::log(1.005)) pairOf[n] = k;
+    }
+    bool bands = false, pointMoved[kTonePoints] = {};
+    std::vector<int> splitsMoved;
+    for (const auto& [param, value] : changes) {
+        if (param < 0 || param >= kParamCount) continue;
+        v[static_cast<size_t>(param)] = value;
+        if (param == pDensBands) bands = true;
+        if (param >= pDensSplit1 && param < pDensSplit1 + kMaxSplits) splitsMoved.push_back(param - pDensSplit1);
+        for (int n = 0; n < kTonePoints; ++n) pointMoved[n] = pointMoved[n] || param == kTonePointFreq[n];
+    }
+    if (bands) {
+        v[pDensBands] = std::min<double>(kMaxBands, std::max(1.0, std::round(v[pDensBands])));
+        bands = v[pDensBands] != before[pDensBands];
+        if (bands) loadDefaultSplits(v, static_cast<int>(v[pDensBands]));
+    }
+    for (const int k : splitsMoved) enforceSplits(v, k);
+    if (couple) {
+        // a point moved: its split goes along, as far as the split rules let it - and the point stays on it
+        for (int n = 0; n < kTonePoints; ++n) {
+            const int k = pairOf[n];
+            if (k < 0 || !pointMoved[n] || bands || k >= usedSplits(v)) continue;
+            const ParamInfo& in = kInfo[kTonePointFreq[n]];
+            v[split(k)] = v[pointOf(n)];
+            enforceSplits(v, k);
+            v[pointOf(n)] = std::min(in.max, std::max(in.min, v[split(k)]));
+        }
+        // a split moved - by hand, pushed by a neighbour, a new band count (the new split nearest to the old one): its
+        // point goes along, within the point's range
+        for (int n = 0; n < kTonePoints; ++n) {
+            const int k = pairOf[n];
+            if (k < 0 || pointMoved[n]) continue;
+            int to = bands ? -1 : k;
+            if (bands)
+                for (int j = 0; j < usedSplits(v); ++j)
+                    if (to < 0 || apart(v[split(j)], before[split(k)]) < apart(v[split(to)], before[split(k)])) to = j;
+            if (to < 0 || to >= usedSplits(v)) continue; // one band: no split left to follow
+            const ParamInfo& in = kInfo[kTonePointFreq[n]];
+            const double f = v[split(to)];
+            if (f >= in.min && f <= in.max) v[pointOf(n)] = f;
+        }
+    }
+    std::vector<int> changed;
+    for (int i = 0; i < kParamCount; ++i)
+        if (v[static_cast<size_t>(i)] != before[static_cast<size_t>(i)]) changed.push_back(i);
+    return changed;
+}
+
 double attackFromFastDown(double fastDown, double speed) {
     return 10.0 / (fastDown > 0.0 ? fastDown : std::max(0.1, speed));
 }

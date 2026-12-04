@@ -4,6 +4,8 @@
 
 #include <array>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace ap {
 
@@ -210,6 +212,17 @@ double attackFromFastDown(double fastDownDbPerS, double speedDbPerS);
 void loadDefaultSplits(PresetValues& v, int bands);
 // Moves the other splits when one split was changed, so splits keep rising and >= 1.25x apart.
 void enforceSplits(PresetValues& v, int changedSplit);
+// "Snap to bands" couples the EQ's four tone points to the MB Compressor's band splits (client, 2026-12-04: "couple
+// them, also when I change the number of bands in the MB Compressor - everything must be dynamic"): a point whose
+// frequency is a used split's (within 0.5 %) moves with it. applyCoupled applies `changes` to a deck's values v - its
+// loudness preset and EQ together - with the split rules (a new band count loads its default splits, a moved split
+// keeps the others rising: enforceSplits) and, with `couple`, keeps each such pair together: a point moved takes its
+// split along (and stops where the split rules stop the split); a split moved - by hand, pushed by a neighbour, or by
+// a new band count (then the new split nearest to it) - takes its point along, within the point's range. Returns the
+// parameters whose values changed. The one rule for every window that moves them, in the program and the plug-in.
+inline constexpr int kTonePoints = 4;
+inline constexpr int kTonePointFreq[kTonePoints] = {pToneBassFreq, pToneLowMidFreq, pTonePresenceFreq, pToneTrebleFreq};
+std::vector<int> applyCoupled(PresetValues& v, const std::vector<std::pair<int, double>>& changes, bool couple);
 // The same rule for the noise reduction's three splits (changedSplit 0..2).
 void enforceNoiseSplits(PresetValues& v, int changedSplit);
 

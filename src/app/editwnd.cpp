@@ -1132,17 +1132,40 @@ void EditWindow::updateButtons() {
 bool EditWindow::setValue(int param, double value, bool save) {
     Preset* p = settings_.find(current_, kind_);
     if (!p) return false;
-    PresetValues& v = p->values;
-    const int oldBands = static_cast<int>(v[pDensBands]);
-    v[static_cast<size_t>(param)] = value;
-    if (param == pDensBands) {
-        normaliseValues(v);
-        if (static_cast<int>(v[pDensBands]) != oldBands) loadDefaultSplits(v, static_cast<int>(v[pDensBands]));
+    // Snap to bands couples the EQ's points to the MB Compressor's splits (applyCoupled; client, 2026-12-04) - when
+    // this window shows the deck's own loudness preset or EQ, so that the other half is the deck's too
+    Preset* other = nullptr;
+    const bool couples = param == pDensBands || (param >= pDensSplit1 && param <= pDensSplit6) ||
+                         std::find(std::begin(kTonePointFreq), std::end(kTonePointFreq), param) != std::end(kTonePointFreq);
+    if (couples && settings_.snapToBands && deck_ >= 0 && deck_ < 2 && current_ == used(deck_))
+        other = colour() ? settings_.find(settings_.deck[deck_].preset)
+                         : settings_.find(settings_.deck[deck_].colour, PresetKind::Colour);
+    bool otherMoved = false;
+    if (other) {
+        Preset* loud = colour() ? other : p;
+        Preset* eq = colour() ? p : other;
+        PresetValues both = loud->values;
+        for (int i = kFirstColourParam; i < kParamCount; ++i) both[static_cast<size_t>(i)] = eq->values[static_cast<size_t>(i)];
+        for (const int i : applyCoupled(both, {{param, value}}, true)) {
+            Preset* to = isColourParam(i) ? eq : loud;
+            to->values[static_cast<size_t>(i)] = both[static_cast<size_t>(i)];
+            otherMoved = otherMoved || to == other;
+        }
+        normaliseValues(other->values);
+    } else {
+        PresetValues& v = p->values;
+        const int oldBands = static_cast<int>(v[pDensBands]);
+        v[static_cast<size_t>(param)] = value;
+        if (param == pDensBands) {
+            normaliseValues(v);
+            if (static_cast<int>(v[pDensBands]) != oldBands) loadDefaultSplits(v, static_cast<int>(v[pDensBands]));
+        }
+        if (param >= pDensSplit1 && param <= pDensSplit6) enforceSplits(v, param - pDensSplit1);
+        if (param >= pNoiseSplit1 && param <= pNoiseSplit3) enforceNoiseSplits(v, param - pNoiseSplit1);
     }
-    if (param >= pDensSplit1 && param <= pDensSplit6) enforceSplits(v, param - pDensSplit1);
-    if (param >= pNoiseSplit1 && param <= pNoiseSplit3) enforceNoiseSplits(v, param - pNoiseSplit1);
-    normaliseValues(v);
+    normaliseValues(p->values);
     onChange_(false, save);
+    if (otherMoved && otherChanged_) otherChanged_(); // the other window's points or splits follow
     updateAbout(save); // "some values are changed" (laid out again when the drag ends)
     if (param == pDensBands || param == pNoiseBands) showRows(); // split and band-gain rows appear or go
     if (isStageSwitch(param)) fillTabs();

@@ -892,6 +892,11 @@ void Plugin::openEditor(bool colour, HWND owner, const std::string& tab, const s
         const std::wstring deck = L"DJAP Deck " + std::to_wstring(slot_); // the deck, not the preset (client, 2026-10-30)
         e->setWindowTitle((colour ? L"Settings EQ: " : L"Settings Loudness: ") + deck);
         e->setLive(editorLive_);
+        // Snap to bands: a split moved in one window moves an EQ point in the other, and the other way round
+        e->onOtherChanged([this, colour] {
+            std::unique_ptr<EditWindow>& o = colour ? editor_ : colourEditor_;
+            if (o) o->valuesChanged();
+        });
     }
     const std::string chosen = !preset.empty() ? preset : colour ? settings_.deck[0].colour : settings_.deck[0].preset;
     e->show(owner, chosen.empty() ? std::string(colour ? "Neutral" : "Medium") : chosen, 0, tab);
