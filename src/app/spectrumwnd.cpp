@@ -33,8 +33,9 @@ enum BoxId { idLoudnessBox = 201, idColourBox, idAverageBox, idBass0 = 210 };
 const wchar_t* const kTipText[kTips] = {
     L"The deck's spectrum, 20 Hz - 20 kHz (left scale, dB): orange = the original (the deck's input), turquoise = "
     L"processed (the output). Purple: the MB Compressor's bands; a line per band at its gain now (right scale; "
-    L"blue = lifted, red = turned down). Yellow: the deck's EQ as a curve (right scale, dB) - thick: what it does now, the auto "
-    L"tone's correction included; dashed: without the auto tone; thin: each tone section. Drag a point: left-right "
+    L"blue = lifted, red = turned down). Yellow: the deck's EQ as a curve (right scale, dB) - thick: the curve of its "
+    L"points, as set; dashed: with the auto tone's correction of this moment (what it does now); thin: each tone "
+    L"section - as in the EQ window's Tone tab. Drag a point: left-right "
     L"its frequency, up-down its gain; double-click: back to 0 dB. It changes the EQ preset (every deck that uses "
     L"it), heard at once and saved when you let go. A purple handle per MB Compressor band: its fixed gain (the loudness "
     L"preset's Band N gain, -12 .. +12 dB, right-hand scale) - drag it up or down; double-click: 0 dB.\n\nThe blue "

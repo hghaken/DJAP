@@ -1173,9 +1173,10 @@ while the deck is bypassed; its points still drag):
   to -96 dB; what is quieter is not drawn, so where a song has (almost) no highs the line drops out at the bottom.
 - The **MB Compressor bands** and their gains now: a purple line per band at its gain on the right-hand scale (above the
   0 dB line = lifted, under it = turned down), with the gain in dB.
-- The deck's **EQ as a curve** (yellow, the right-hand scale in dB): thick - what the EQ does now,
-  including the auto tone's correction for this song; dashed - the same without the auto tone (only while it
-  corrects); thin - each tone section on its own. A shaded block marks the sub bass's range.
+- The deck's **EQ as a curve** (yellow, the right-hand scale in dB), drawn as in the EQ window's Tone tab: thick -
+  the curve of the four points, the EQ as set (the points lie on it); dashed - with the auto tone's correction for
+  this song, what the EQ does now (only while it corrects); thin - each tone section on its own. A shaded block marks
+  the sub bass's range. (The main window's meter panel shows one curve: what the EQ does now, the dashed one here.)
 - A **point per tone section**: bass (blue), low-mid (purple), presence (orange), treble (green). **Drag** a point:
   left and right change its frequency, up and down its gain, in the same steps as the EQ window's sliders.
   **Double-click** a point to set its gain back to 0 dB. This changes the EQ itself - every deck using it

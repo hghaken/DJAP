@@ -258,8 +258,16 @@ Geometry paint(HDC dc, const RECT& area, const Data& d, HFONT small, UINT dpi, b
         }
         bool autoMoves = false;
         for (double a : d.autoDb) autoMoves = autoMoves || a != 0.0;
-        if (autoMoves && big) polyline(dc, fixed, over(kCurve, 0.6), 1, PS_DASH); // without the auto tone
-        polyline(dc, total, kCurve, std::max(2, px(big ? 2.5 : 2.0)));
+        if (big) {
+            // as the EQ window's Tone tab (client, 2026-12-04: "shouldn't the tone points be the same in both
+            // graphs?" - the thick and the dashed line meant the other way round there): thick = the curve of the
+            // points, the EQ as set (the contour with it), so the points lie on it; dashed = with the auto tone's
+            // corrections of this moment
+            if (autoMoves) polyline(dc, total, kCurve, 1, PS_DASH);
+            polyline(dc, fixed, kCurve, std::max(2, px(2.5)));
+        } else {
+            polyline(dc, total, kCurve, std::max(2, px(2.0))); // the meter panel: what is applied now
+        }
         g.nodes = big;
         for (int nd = 0; nd < kNodes && big; ++nd) {
             const int x = g.xOf(d.values[kNodeFreq[nd]]), y = g.yOfEq(d.values[kNodeGain[nd]]);
