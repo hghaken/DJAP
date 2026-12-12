@@ -200,6 +200,14 @@ long long covered(const RECT& r, const std::vector<Spot>& others) {
 
 } // namespace
 
+int programWindowOf(const std::vector<HostWindow>& windows) {
+    for (size_t i = 0; i < windows.size(); ++i) {
+        const HostWindow& w = windows[i];
+        if (w.shown && !w.owned && w.taskbar && !w.topmost && !w.ours) return static_cast<int>(i);
+    }
+    return -1;
+}
+
 RECT frameSpot(const RECT& work, int cx, int cy, int slot, const std::vector<Spot>& others) {
     const int y = std::max<int>(work.top, (work.top + work.bottom - cy) / 2);
     const auto at = [&](int x) {

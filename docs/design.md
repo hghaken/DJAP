@@ -753,9 +753,12 @@ client's DJ program opens where it likes, also on another screen than its own (c
 the main screen where VDJ runs, so I cannot adjust it - let it always open in the middle of the screen where VDJ
 runs", then "make it work with several monitors too"). When that frame is first shown, the plug-in moves it - never
 sizes it - to the middle of the work area of the DJ program's monitor (`PluginView::followFrame` / `placeFrame`,
-`placement::frameSpot`): the monitor of the window the frame belongs to (its root owner, the DJ program's main
-window), else the one under the mouse, where the user clicked to open it - not the process's largest window, which
-with a second screen can be the DJ program's video output. Another deck's window open at that moment is not covered:
+`placement::frameSpot`): the monitor of the DJ program's main window (client, 2026-12-12: "the best way is to find
+out on which monitor VDJ runs"; `programScreen` in pluginview.cpp) - the window the frame belongs to (its root owner);
+else the window that was in front when the plug-in's window was attached (where the user clicked to open it), taken
+to its root owner; else the process's front-most top-level window that is shown, has no owner, has a taskbar button
+and does not keep itself on top (`placement::programWindowOf` - not the largest window, which with a second screen
+can be the DJ program's video output, often kept on top); only then the monitor under the mouse. Another deck's window open at that moment is not covered:
 the frame goes beside it at the same height - a higher slot to its right, a lower one to its left, the other side
 when that covers more, pushed into the work area (on a 1920 px screen two 768 px windows overlap 192 px) - the place
 that covers the least. Every opening is placed anew; nothing is kept (until 0.1.479 the frame went back to
@@ -765,7 +768,8 @@ host to fit its frame (`WM_DPICHANGED_AFTERPARENT`, `resizeView`); for a second 
 places it in the middle again. No subclass on the host's window (the DLL may be unloaded while it lives on), and only
 a frame little larger than the plug-in's window (at most 100 x 200 px more at 96 DPI): a host that shows the plug-in
 inside its main window is never moved. `placement_test` checks the rule's geometry (other monitors, too large,
-two and three decks, a laptop screen); `plugin_test --frames` (not in `run_tests.ps1`: it shows a few small windows
+two and three decks, a laptop screen) and the choice of the main window (a video output kept on top, a tool window,
+a dialog, a hidden one, the plug-in's own); `plugin_test --frames` (not in `run_tests.ps1`: it shows a few small windows
 for about five seconds) opens two frames, moves, closes and opens them again, and one without an owner. The plug-in's spectrum and analysis windows name their deck in the title bar ("Spectrum:
 DJAP Deck 1", "Analysis: DJAP Deck 2"; in 0.1.272 also the loudness preset and colour, which the window's lists show - client, 2026-10-30; `AnalysisSource::windowTitle`,
 the plug-in's `deckName` from its instance number); the loudness and colour windows likewise: "Settings Loudness: DJAP

@@ -54,6 +54,20 @@ struct Spot {
 };
 RECT frameSpot(const RECT& work, int cx, int cy, int slot, const std::vector<Spot>& others);
 
+// What the plug-in sees of a top-level window of the DJ program's process - for finding the DJ program's main window,
+// whose screen the plug-in's window opens on, when the host gives its frame no owner (client, 2026-12-12: "the best
+// way is to find out on which monitor VDJ runs").
+struct HostWindow {
+    bool shown;   // visible and not minimised
+    bool owned;   // it has an owner (a dialog, a tool window of another)
+    bool taskbar; // it has a button on the taskbar (WS_EX_APPWINDOW, or no WS_EX_TOOLWINDOW)
+    bool topmost; // it keeps itself in front of every other (WS_EX_TOPMOST): a video output on a second screen
+    bool ours;    // the plug-in's own window, or a frame around one
+};
+// The DJ program's main window among `windows` (in Z order, the front one first): the front-most that is shown, has
+// no owner, has a taskbar button, does not keep itself on top and is not the plug-in's. -1 when there is none.
+int programWindowOf(const std::vector<HostWindow>& windows);
+
 // The ShowWindow command that shows the window as remembered: restored when minimised, maximised the first time
 // when it was maximised last, else normal (a window already shown stays as it is).
 int showCommand(HWND wnd);

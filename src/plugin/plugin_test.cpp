@@ -1017,7 +1017,7 @@ int main(int argc, char** argv) {
             IPtr<IPlugView> view;
         };
         // the host's main window (the DJ program's), and its small windows around the plug-in's - owned by the main
-        // window, or (`ofMain` false) by none: then the screen under the mouse counts (where the user clicked)
+        // window, or (`ofMain` false) by none: then the plug-in looks for the main window among the process's windows
         HWND mainWnd = CreateWindowExW(WS_EX_NOACTIVATE, L"STATIC", L"host", WS_POPUP | WS_CAPTION, 40, 40, 900, 700,
                                        nullptr, nullptr, nullptr, nullptr);
         ShowWindow(mainWnd, SW_SHOWNOACTIVATE);
@@ -1040,11 +1040,11 @@ int main(int argc, char** argv) {
             GetWindowRect(w, &r);
             return r;
         };
-        // where a frame of that size belongs: the middle of the work area of the main window's monitor (or of another)
-        auto middle = [mainWnd](HWND frame, HMONITOR screen = nullptr) {
+        // where a frame of that size belongs: the middle of the work area of the main window's monitor
+        auto middle = [mainWnd](HWND frame) {
             MONITORINFO mi{};
             mi.cbSize = sizeof mi;
-            GetMonitorInfoW(screen ? screen : MonitorFromWindow(mainWnd, MONITOR_DEFAULTTONEAREST), &mi);
+            GetMonitorInfoW(MonitorFromWindow(mainWnd, MONITOR_DEFAULTTONEAREST), &mi);
             RECT f{};
             GetWindowRect(frame, &f);
             const LONG cx = f.right - f.left, cy = f.bottom - f.top;
@@ -1088,15 +1088,14 @@ int main(int argc, char** argv) {
         }
         CHECK(text.find("PluginWindow1=") == std::string::npos); // no place kept for the host's windows
         {
-            // a frame the host gives no owner: the screen under the mouse (one screen here: the same middle)
+            // a frame the host gives no owner: the main window is found among the process's windows (the front-most
+            // on the taskbar that does not keep itself on top - placement_test checks the rule; one screen here)
             Instance a;
             CHECK(a.open(module, &host));
             Shown fa = show(a, 60, 60, false);
             pump(300);
-            POINT mouse{};
-            GetCursorPos(&mouse);
             print("instance 1 in a frame without an owner", at(fa.frame));
-            CHECK(same(at(fa.frame), middle(fa.frame, MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST))));
+            CHECK(same(at(fa.frame), middle(fa.frame)));
             hide(fa);
             a.close();
         }

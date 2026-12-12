@@ -73,5 +73,23 @@ int main() {
         // touching is not covering
         CHECK(same(placement::frameSpot(laptop, cx, cy, 2, {{RECT{0, 192, 576, 848}, 1}}), RECT{576, 192, 1344, 848}));
     }
+    // the DJ program's main window, when its frame has no owner (client, 2026-12-12: "the best way is to find out on
+    // which monitor VDJ runs") - in Z order, the front one first
+    {
+        using H = placement::HostWindow;
+        const H main{true, false, true, false, false};
+        const H video{true, false, true, true, false};   // its video output on a second screen, kept on top
+        const H tool{true, false, false, false, false};  // a floating tool window: no taskbar button
+        const H dialog{true, true, true, false, false};  // a dialog of the main window
+        const H hidden{false, false, true, false, false}; // hidden or minimised
+        const H plugin{true, false, true, false, true};  // the plug-in's own (or a frame around one)
+        CHECK(placement::programWindowOf({main}) == 0);
+        CHECK(placement::programWindowOf({video, main}) == 1);
+        CHECK(placement::programWindowOf({plugin, tool, dialog, hidden, main, video}) == 4);
+        CHECK(placement::programWindowOf({hidden, main}) == 1);
+        CHECK(placement::programWindowOf({main, H{true, false, true, false, false}}) == 0); // two: the front one
+        CHECK(placement::programWindowOf({video, tool, plugin}) == -1);
+        CHECK(placement::programWindowOf({}) == -1);
+    }
     return test::finish("placement_test");
 }

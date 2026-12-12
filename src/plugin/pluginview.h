@@ -74,6 +74,7 @@ private:
     bool frameChecked_ = false;
     SIZE placedSize_{};
     int settle_ = 0;
+    HWND opener_ = nullptr; // the window in front when this one was attached (its screen: the DJ program's)
     // the Sound list with its Edit button (the Sound window) and the sound's two parts as text took the place of the
     // Loudness and EQ lists (client, 2026-11-13)
     HWND hwnd_ = nullptr, title_ = nullptr, version_ = nullptr, soundLabel_ = nullptr, sound_ = nullptr,

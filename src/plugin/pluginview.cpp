@@ -73,13 +73,51 @@ void openPlaces(const std::filesystem::path& file) {
 // opens beside the first (placement::frameSpot).
 std::vector<std::pair<HWND, int>> g_frames;
 
+// A window of the plug-in's own (its classes: "AP...", "DJAPPluginView") or a frame around one.
+bool oursOrFrame(HWND w, HWND frame) {
+    if (w == frame) return true;
+    for (const auto& open : g_frames)
+        if (open.first == w) return true;
+    wchar_t cls[64] = {};
+    GetClassNameW(w, cls, 64);
+    return std::wcsncmp(cls, L"AP", 2) == 0 || std::wcsncmp(cls, L"DJAP", 4) == 0;
+}
+
 // The screen of the DJ program, where the plug-in's window opens (client, 2026-12-12: "let it always open in the
-// middle of the screen where VDJ runs", then "make it work with several monitors too"): the monitor of the window the
-// frame belongs to - the DJ program's main window - else the one under the mouse, where the user just clicked to open
-// it. Not the process's largest window: with a second screen that can be the DJ program's video output.
-HMONITOR programScreen(HWND frame) {
+// middle of the screen where VDJ runs", "make it work with several monitors too", "the best way is to find out on
+// which monitor VDJ runs"): the monitor of the DJ program's main window - the window the frame belongs to; else the
+// window that was in front when the plug-in's window was made (`opener`: where the user clicked to open it), taken to
+// its own owner; else the process's front-most window on the taskbar that does not keep itself on top
+// (placement::programWindowOf - not the largest: with a second screen that can be the DJ program's video output);
+// else the monitor under the mouse.
+HMONITOR programScreen(HWND frame, HWND opener) {
     const HWND owner = GetAncestor(frame, GA_ROOTOWNER);
     if (owner && owner != frame && IsWindowVisible(owner)) return MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
+    DWORD pid = 0;
+    if (opener && IsWindow(opener) && GetWindowThreadProcessId(opener, &pid) && pid == GetCurrentProcessId()) {
+        const HWND main = GetAncestor(opener, GA_ROOTOWNER);
+        if (main && IsWindowVisible(main) && !oursOrFrame(main, frame))
+            return MonitorFromWindow(main, MONITOR_DEFAULTTONEAREST);
+    }
+    struct Seen {
+        HWND frame;
+        std::vector<HWND> windows;
+        std::vector<placement::HostWindow> facts;
+    } seen{frame, {}, {}};
+    EnumWindows([](HWND w, LPARAM l) -> BOOL { // top-level windows, the front one first
+        Seen& s = *reinterpret_cast<Seen*>(l);
+        DWORD p = 0;
+        GetWindowThreadProcessId(w, &p);
+        if (p != GetCurrentProcessId()) return TRUE;
+        const LONG_PTR ex = GetWindowLongPtrW(w, GWL_EXSTYLE);
+        s.windows.push_back(w);
+        s.facts.push_back({IsWindowVisible(w) && !IsIconic(w), GetWindow(w, GW_OWNER) != nullptr,
+                           (ex & WS_EX_APPWINDOW) != 0 || (ex & WS_EX_TOOLWINDOW) == 0, (ex & WS_EX_TOPMOST) != 0,
+                           oursOrFrame(w, s.frame)});
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&seen));
+    const int main = placement::programWindowOf(seen.facts);
+    if (main >= 0) return MonitorFromWindow(seen.windows[static_cast<size_t>(main)], MONITOR_DEFAULTTONEAREST);
     POINT mouse{};
     if (GetCursorPos(&mouse)) return MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST);
     return MonitorFromWindow(frame, MONITOR_DEFAULTTONEAREST);
@@ -298,6 +336,7 @@ tresult PLUGIN_API PluginView::attached(void* parent, FIDString type) {
     if (isPlatformTypeSupported(type) != kResultTrue || !parent || !plugin_ || attached_) return kResultFalse;
     if (g_views++ == 0) registerClasses(ghInst);
     attached_ = true;
+    opener_ = GetForegroundWindow(); // where the user clicked to open it: the DJ program's window (followFrame)
     Tooltips::setEnabled(plugin_->tooltips()); // the program's Setup switch
     openPlaces(plugin_->iniFile());            // the windows' remembered places
     const tresult r = CPluginView::attached(parent, type);
@@ -619,7 +658,7 @@ void PluginView::placeFrame() {
     placedSize_ = SIZE{r.right - r.left, r.bottom - r.top};
     MONITORINFO mi{};
     mi.cbSize = sizeof mi;
-    if (!GetMonitorInfoW(programScreen(frame_), &mi)) return;
+    if (!GetMonitorInfoW(programScreen(frame_, opener_), &mi)) return;
     std::vector<placement::Spot> others;
     for (const auto& open : g_frames) {
         if (open.first == frame_ || !IsWindow(open.first) || !IsWindowVisible(open.first) || IsIconic(open.first))
