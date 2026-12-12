@@ -208,13 +208,28 @@ int programWindowOf(const std::vector<HostWindow>& windows) {
     return -1;
 }
 
-RECT frameSpot(const RECT& work, int cx, int cy, int slot, const std::vector<Spot>& others) {
-    const int y = std::max<int>(work.top, (work.top + work.bottom - cy) / 2);
+RECT frameSpot(const RECT& work, const RECT& program, int cx, int cy, int slot, const std::vector<int>& slots,
+               const std::vector<Spot>& others) {
+    // inside the screen, the top left first (the title bar can be reached)
+    const auto inside = [](int v, int lo, int hi) { return std::max<int>(lo, std::min<int>(v, hi)); };
+    const int y = inside((program.top + program.bottom - cy) / 2, work.top, work.bottom - cy);
     const auto at = [&](int x) {
-        x = std::max<int>(work.left, std::min<int>(x, work.right - cx)); // inside the screen, the top left first
+        x = inside(x, work.left, work.right - cx);
         return RECT{x, y, x + cx, y + cy};
     };
-    RECT best = at((work.left + work.right - cx) / 2);
+    // this instance's seat in the row of those loaded, the row centred on the DJ program's window
+    const auto found = std::find(slots.begin(), slots.end(), slot);
+    const int seats = found == slots.end() ? 1 : static_cast<int>(slots.size());
+    const int seat = found == slots.end() ? 0 : static_cast<int>(found - slots.begin());
+    const int width = seats * cx, room = work.right - work.left;
+    int row = 0, step = cx; // the row's left edge, and from seat to seat
+    if (width <= room) {
+        row = inside((program.left + program.right - width) / 2, work.left, work.right - width);
+    } else { // wider than the screen: squeezed onto it
+        row = work.left;
+        step = seats > 1 ? std::max(0, (room - cx) / (seats - 1)) : 0;
+    }
+    RECT best = at(row + seat * step);
     long long least = covered(best, others);
     if (least == 0) return best;
     const RECT middle = best;

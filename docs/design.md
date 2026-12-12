@@ -751,26 +751,36 @@ place counts only on its owner's monitor - the DJ program's screen - else the wi
 (`setStore(..., ownersScreen)`; client, 2026-12-12). The plug-in's own window is the DJ software's frame, which the
 client's DJ program opens where it likes, also on another screen than its own (client, 2026-12-12: "it opens outside
 the main screen where VDJ runs, so I cannot adjust it - let it always open in the middle of the screen where VDJ
-runs", then "make it work with several monitors too"). When that frame is first shown, the plug-in moves it - never
-sizes it - to the middle of the work area of the DJ program's monitor (`PluginView::followFrame` / `placeFrame`,
-`placement::frameSpot`): the monitor of the DJ program's main window (client, 2026-12-12: "the best way is to find
-out on which monitor VDJ runs"; `programScreen` in pluginview.cpp) - the window the frame belongs to (its root owner);
-else the window that was in front when the plug-in's window was attached (where the user clicked to open it), taken
-to its root owner; else the process's front-most top-level window that is shown, has no owner, has a taskbar button
-and does not keep itself on top (`placement::programWindowOf` - not the largest window, which with a second screen
-can be the DJ program's video output, often kept on top); only then the monitor under the mouse. Another deck's window open at that moment is not covered:
-the frame goes beside it at the same height - a higher slot to its right, a lower one to its left, the other side
-when that covers more, pushed into the work area (on a 1920 px screen two 768 px windows overlap 192 px) - the place
-that covers the least. Every opening is placed anew; nothing is kept (until 0.1.479 the frame went back to
+runs", then "make it work with several monitors too", and with 0.1.485, whose window went to the middle of the
+monitor beside a DJ program that did not fill it: "both decks side by side in the middle of the VDJ application
+window"; his DJ computer has one 1920 x 1080 screen). When that frame is first shown, the plug-in moves it - never
+sizes it - to its seat in the middle of the DJ program's main window (`PluginView::followFrame` / `placeFrame`,
+`placement::frameSpot`): the instances loaded in the process (`Plugin::slotsInUse`, by number: deck 1, deck 2, ...)
+have a seat each in one row of windows of this frame's size, side by side, centred on the part of the DJ program's
+main window that lies on its monitor's work area (centred in height too) and pushed into that work area; a row wider
+than the screen is squeezed onto it, the windows then overlap. The seats do not depend on which window opens first,
+so an open window never moves when the other opens; with one instance loaded its window is in the middle. The DJ
+program's main window (client, 2026-12-12: "the best way is to find out on which monitor VDJ runs"; `programWindow`
+in pluginview.cpp): the window the frame belongs to (its root owner); else the window that was in front when the
+plug-in's window was attached (where the user clicked to open it), taken to its root owner; else the process's
+front-most top-level window that is shown, has no owner, has a taskbar button and does not keep itself on top
+(`placement::programWindowOf` - not the largest window, which with a second screen can be the DJ program's video
+output, often kept on top); without one, the middle of the work area of the monitor under the mouse. When the seat
+covers another deck's window open at that moment (the user moved it there), the frame goes beside that one at the
+same height - a higher slot to its right, a lower one to its left, the other side when that covers more, pushed into
+the work area - the place that covers the least. Every opening is placed anew; nothing is kept (until 0.1.479 the frame went back to
 `PluginWindow1`, `PluginWindow2`, ..., wherever that was - also on a screen the client could not reach; those lines
 stay unread in old files). On a monitor of another scale the plug-in's window takes that scale's size and asks the
 host to fit its frame (`WM_DPICHANGED_AFTERPARENT`, `resizeView`); for a second after the move a new frame size
 places it in the middle again. No subclass on the host's window (the DLL may be unloaded while it lives on), and only
 a frame little larger than the plug-in's window (at most 100 x 200 px more at 96 DPI): a host that shows the plug-in
-inside its main window is never moved. `placement_test` checks the rule's geometry (other monitors, too large,
-two and three decks, a laptop screen) and the choice of the main window (a video output kept on top, a tool window,
-a dialog, a hidden one, the plug-in's own); `plugin_test --frames` (not in `run_tests.ps1`: it shows a few small windows
-for about five seconds) opens two frames, moves, closes and opens them again, and one without an owner. The plug-in's spectrum and analysis windows name their deck in the title bar ("Spectrum:
+inside its main window is never moved. `placement_test` checks the rule's geometry (other monitors, too large, the
+DJ program on part of a wide screen, near its edge, the client's full HD screen at 100 %, a laptop at 125 %, a narrow
+screen, three decks and a gap in the numbers, a window moved onto a seat) and the choice of the main window (a video
+output kept on top, a tool window, a dialog, a hidden one, the plug-in's own); `plugin_test --frames` (not in
+`run_tests.ps1`: it shows a few small windows for about five seconds) opens two frames around a host window near its
+screen's top left - side by side in that window's middle -, moves, closes and opens them again, and one without an
+owner: alone in the middle of the host window it finds. The plug-in's spectrum and analysis windows name their deck in the title bar ("Spectrum:
 DJAP Deck 1", "Analysis: DJAP Deck 2"; in 0.1.272 also the loudness preset and colour, which the window's lists show - client, 2026-10-30; `AnalysisSource::windowTitle`,
 the plug-in's `deckName` from its instance number); the loudness and colour windows likewise: "Settings Loudness: DJAP
 Deck 1", "Settings Colour: DJAP Deck 1" (client: the preset's name in the title is superfluous; `EditWindow::setWindowTitle`, the

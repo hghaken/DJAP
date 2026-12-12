@@ -251,6 +251,13 @@ std::vector<std::pair<int, Plugin*>> liveInstances() { // by number, the first o
 
 } // namespace
 
+std::vector<int> Plugin::slotsInUse() {
+    const std::lock_guard<std::mutex> lock(g_slotLock);
+    std::vector<int> numbers;
+    for (const auto& s : g_slots) numbers.push_back(s.first); // a map: from low to high
+    return numbers;
+}
+
 Plugin::Plugin() = default;
 Plugin::~Plugin() {
     if (slot_ > 0) freeSlot(slot_); // a host that never called terminate

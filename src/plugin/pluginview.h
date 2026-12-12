@@ -57,7 +57,7 @@ private:
     void meters();   // the meter panel from the deck
     void command(int id, int code);
     void updateNote(); // the version line: a newer version when the check found one
-    void followFrame(); // the host's frame around this window: once shown, to the middle of the DJ program's screen
+    void followFrame(); // the host's frame around this window: once shown, to its seat in the DJ program's middle
     void placeFrame();  // (followFrame's move)
     // "DJAP Deck 1" for the first plug-in open (client, 2026-10-30: "the deck number in the spectrum's and the
     // analysis window's title bar"; the DJ program names its frames "Deck 1", "Deck 2" alike)

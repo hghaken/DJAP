@@ -991,10 +991,11 @@ int main(int argc, char** argv) {
         CHECK(alike == 0);
         for (Instance& x : inst) x.close();
     }
-    // 9. (--frames) the host's own window around each plug-in window opens in the middle of the screen of the host's
+    // 9. (--frames) the host's own windows around the plug-in windows open side by side in the middle of the host's
     // main window, every time (client, 2026-12-12: "it opens outside the main screen where VDJ runs - let it always
-    // open in the middle of the screen where VDJ runs"), and a second deck's beside the first (client, 2026-10-30:
-    // "both come back at the same place - deck 2's"): two frames opened, moved, closed, opened again
+    // open in the middle of the screen where VDJ runs", then "both decks side by side in the middle of the VDJ
+    // application window"; 2026-10-30: "both come back at the same place - deck 2's"): two frames opened, moved,
+    // closed, opened again
     if (hostFrames) {
         const std::filesystem::path ini = std::filesystem::temp_directory_path() / "djap_plugin_test_frames.ini";
         std::error_code ec;
@@ -1040,16 +1041,20 @@ int main(int argc, char** argv) {
             GetWindowRect(w, &r);
             return r;
         };
-        // where a frame of that size belongs: the middle of the work area of the main window's monitor
-        auto middle = [mainWnd](HWND frame) {
+        // where a frame of that size belongs: seat `seat` of `seats` in a row centred on the main window (which stands
+        // near the top left of its screen, not in its middle), inside the work area of its monitor
+        auto middle = [mainWnd](HWND frame, LONG seat = 0, LONG seats = 1) {
             MONITORINFO mi{};
             mi.cbSize = sizeof mi;
             GetMonitorInfoW(MonitorFromWindow(mainWnd, MONITOR_DEFAULTTONEAREST), &mi);
-            RECT f{};
+            RECT m{}, area{}, f{};
+            GetWindowRect(mainWnd, &m);
+            IntersectRect(&area, &m, &mi.rcWork);
             GetWindowRect(frame, &f);
-            const LONG cx = f.right - f.left, cy = f.bottom - f.top;
-            const LONG x = std::max(mi.rcWork.left, (mi.rcWork.left + mi.rcWork.right - cx) / 2);
-            const LONG y = std::max(mi.rcWork.top, (mi.rcWork.top + mi.rcWork.bottom - cy) / 2);
+            const LONG cx = f.right - f.left, cy = f.bottom - f.top, width = seats * cx;
+            const LONG left = std::max(mi.rcWork.left, std::min((area.left + area.right - width) / 2, mi.rcWork.right - width));
+            const LONG y = std::max(mi.rcWork.top, std::min((area.top + area.bottom - cy) / 2, mi.rcWork.bottom - cy));
+            const LONG x = left + seat * cx;
             return RECT{x, y, x + cx, y + cy};
         };
         auto same = [](const RECT& p, const RECT& q) {
@@ -1058,18 +1063,23 @@ int main(int argc, char** argv) {
         auto print = [](const char* what, const RECT& r) {
             std::printf("-- %s: %ld,%ld .. %ld,%ld\n", what, r.left, r.top, r.right, r.bottom);
         };
+        { // the main window's place, and the row's middle
+            const RECT m = at(mainWnd);
+            print("the host's main window", m);
+        }
         for (int round = 0; round < 2; ++round) { // the second time after both were moved: the middle again
             Instance a, b;
-            CHECK(a.open(module, &host) && b.open(module, &host));
+            CHECK(a.open(module, &host) && b.open(module, &host)); // two decks loaded: a row of two
             Shown fa = show(a, 100, 100);
             pump(300);
             const RECT ra = at(fa.frame);
             print(round ? "instance 1 opened again" : "instance 1", ra);
-            CHECK(same(ra, middle(fa.frame)));
+            CHECK(same(ra, middle(fa.frame, 0, 2))); // left of the main window's middle
             Shown fb = show(b, 140, 140);
             pump(300);
             const RECT rb = at(fb.frame);
             print(round ? "instance 2 opened again" : "instance 2", rb);
+            CHECK(same(rb, middle(fb.frame, 1, 2))); // right of it
             CHECK(rb.left == ra.right && rb.top == ra.top); // beside deck 1, on its right
             SetWindowPos(fa.frame, nullptr, 200, 210, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             SetWindowPos(fb.frame, nullptr, 420, 430, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -1089,7 +1099,8 @@ int main(int argc, char** argv) {
         CHECK(text.find("PluginWindow1=") == std::string::npos); // no place kept for the host's windows
         {
             // a frame the host gives no owner: the main window is found among the process's windows (the front-most
-            // on the taskbar that does not keep itself on top - placement_test checks the rule; one screen here)
+            // on the taskbar that does not keep itself on top - placement_test checks the rule); one deck loaded:
+            // alone in the main window's middle
             Instance a;
             CHECK(a.open(module, &host));
             Shown fa = show(a, 60, 60, false);

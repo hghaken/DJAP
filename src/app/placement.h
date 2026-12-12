@@ -42,17 +42,21 @@ void setStore(std::map<std::string, WindowPlace>* places, std::function<void()> 
 void remember(HWND wnd, const char* name, HWND owner);
 
 // The DJ program's window around the plug-in's (client, 2026-12-12: "it opens outside the main screen where VDJ runs,
-// so I cannot adjust it - let it always open in the middle of the screen where VDJ runs"): where it goes when it
-// opens. `cx` x `cy` centred on `work` - the work area of the DJ program's monitor - with its top left inside it. When
-// that covers the window of another instance open at that moment (`others`: their windows now, and their slots), it
-// goes beside that one at the same height: a higher slot (deck 2) to its right, a lower one (deck 1) to its left, the
-// other side when that covers more, pushed into `work` when it sticks out (on a narrow screen the two then overlap
-// a little). Of all the places tried, the one that covers the least of the others.
+// so I cannot adjust it - let it always open in the middle of the screen where VDJ runs", then "both decks side by
+// side in the middle of the VDJ application window"): where it goes when it opens. The instances loaded now (`slots`,
+// their numbers from low to high; deck 1, deck 2, ...) have a seat each in one row of `cx` x `cy` windows, side by
+// side, centred on `program` - the DJ program's main window, or the work area without one - and pushed into `work`,
+// the work area of its monitor, the top left first; a row wider than `work` is squeezed into it (the windows then
+// overlap). This instance (`slot`; one not in `slots` sits alone) takes its seat. When that covers the window of
+// another instance open at that moment (`others`: their windows now, and their slots - one the user moved there), it
+// goes beside that one at the same height: a higher slot to its right, a lower one to its left, the other side when
+// that covers more, pushed into `work`. Of all the places tried, the one that covers the least of the others.
 struct Spot {
     RECT rect;
     int slot;
 };
-RECT frameSpot(const RECT& work, int cx, int cy, int slot, const std::vector<Spot>& others);
+RECT frameSpot(const RECT& work, const RECT& program, int cx, int cy, int slot, const std::vector<int>& slots,
+               const std::vector<Spot>& others);
 
 // What the plug-in sees of a top-level window of the DJ program's process - for finding the DJ program's main window,
 // whose screen the plug-in's window opens on, when the host gives its frame no owner (client, 2026-12-12: "the best

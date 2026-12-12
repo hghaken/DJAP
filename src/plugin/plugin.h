@@ -133,6 +133,7 @@ public:
     void viewClosed(PluginView* view);
     static ParamValue normalizedOf(int p, double plain);
     int slot() const { return slot_; } // this instance's number in the process (1 = the first one open)
+    static std::vector<int> slotsInUse(); // the numbers of the instances loaded now, from low to high
 
 private:
     struct Snapshot { // a whole state for the audio thread (setState, a preset loaded by the window)

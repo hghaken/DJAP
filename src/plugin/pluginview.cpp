@@ -83,21 +83,21 @@ bool oursOrFrame(HWND w, HWND frame) {
     return std::wcsncmp(cls, L"AP", 2) == 0 || std::wcsncmp(cls, L"DJAP", 4) == 0;
 }
 
-// The screen of the DJ program, where the plug-in's window opens (client, 2026-12-12: "let it always open in the
-// middle of the screen where VDJ runs", "make it work with several monitors too", "the best way is to find out on
-// which monitor VDJ runs"): the monitor of the DJ program's main window - the window the frame belongs to; else the
-// window that was in front when the plug-in's window was made (`opener`: where the user clicked to open it), taken to
-// its own owner; else the process's front-most window on the taskbar that does not keep itself on top
-// (placement::programWindowOf - not the largest: with a second screen that can be the DJ program's video output);
-// else the monitor under the mouse.
-HMONITOR programScreen(HWND frame, HWND opener) {
+// The DJ program's main window, in whose middle the plug-in's window opens (client, 2026-12-12: "let it always open
+// in the middle of the screen where VDJ runs", "make it work with several monitors too", "the best way is to find out
+// on which monitor VDJ runs", then "both decks side by side in the middle of the VDJ application window"): the window
+// the frame belongs to; else the window that was in front when the plug-in's window was made (`opener`: where the
+// user clicked to open it), taken to its own owner; else the process's front-most window on the taskbar that does
+// not keep itself on top (placement::programWindowOf - not the largest: with a second screen that can be the DJ
+// program's video output). None (nullptr): the plug-in's window goes to the middle of the screen under the mouse.
+HWND programWindow(HWND frame, HWND opener) {
+    const auto shown = [](HWND w) { return IsWindowVisible(w) && !IsIconic(w); };
     const HWND owner = GetAncestor(frame, GA_ROOTOWNER);
-    if (owner && owner != frame && IsWindowVisible(owner)) return MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
+    if (owner && owner != frame && shown(owner)) return owner;
     DWORD pid = 0;
     if (opener && IsWindow(opener) && GetWindowThreadProcessId(opener, &pid) && pid == GetCurrentProcessId()) {
         const HWND main = GetAncestor(opener, GA_ROOTOWNER);
-        if (main && IsWindowVisible(main) && !oursOrFrame(main, frame))
-            return MonitorFromWindow(main, MONITOR_DEFAULTTONEAREST);
+        if (main && shown(main) && !oursOrFrame(main, frame)) return main;
     }
     struct Seen {
         HWND frame;
@@ -117,10 +117,7 @@ HMONITOR programScreen(HWND frame, HWND opener) {
         return TRUE;
     }, reinterpret_cast<LPARAM>(&seen));
     const int main = placement::programWindowOf(seen.facts);
-    if (main >= 0) return MonitorFromWindow(seen.windows[static_cast<size_t>(main)], MONITOR_DEFAULTTONEAREST);
-    POINT mouse{};
-    if (GetCursorPos(&mouse)) return MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST);
-    return MonitorFromWindow(frame, MONITOR_DEFAULTTONEAREST);
+    return main >= 0 ? seen.windows[static_cast<size_t>(main)] : nullptr;
 }
 
 void closePlaces() {
@@ -618,10 +615,11 @@ void PluginView::meters() {
 // The DJ program opens its window around the plug-in's where it likes - also on another screen than its own, where
 // the client could not reach it (client, 2026-12-12: "it opens outside the main screen where VDJ runs, so I cannot
 // adjust it - let it always open in the middle of the screen where VDJ runs"; until 0.1.479 it went back to the
-// place kept for its instance, `PluginWindow1`, wherever that was). When it is first shown, that window goes to the
-// middle of the DJ program's screen - moved, never sized - and beside another deck's window open there
-// (placement::frameSpot). Only a window of the host's that holds little more than this one: in a host that shows the
-// plug-in inside its own main window nothing is moved.
+// place kept for its instance, `PluginWindow1`, wherever that was). When it is first shown, that window goes to its
+// seat in the middle of the DJ program's main window - the decks loaded side by side, deck 1 on the left ("both decks
+// side by side in the middle of the VDJ application window") - moved, never sized (placeFrame, placement::frameSpot).
+// Only a window of the host's that holds little more than this one: in a host that shows the plug-in inside its own
+// main window nothing is moved.
 // On a screen of another scale than where the DJ program opened it, the frame changes its size on the way (the
 // plug-in's window asks for its size at that scale, WM_DPICHANGED_AFTERPARENT): for a second after it was placed, a
 // new size puts it in the middle again with that size.
@@ -650,15 +648,24 @@ void PluginView::followFrame() {
     settle_ = 20; // 50 ms ticks
 }
 
-// The frame to the middle of the DJ program's screen, beside another deck's window (the frames in g_frames other than
-// this one).
+// The frame to its seat in the middle of the DJ program's main window: the decks loaded side by side, deck 1 on the
+// left (placement::frameSpot), beside another deck's window that stands on that seat (the frames in g_frames other
+// than this one). Without the DJ program's window: the middle of the screen under the mouse.
 void PluginView::placeFrame() {
     RECT r{};
     GetWindowRect(frame_, &r);
     placedSize_ = SIZE{r.right - r.left, r.bottom - r.top};
+    const HWND program = programWindow(frame_, opener_);
+    POINT mouse{};
+    const HMONITOR screen = program ? MonitorFromWindow(program, MONITOR_DEFAULTTONEAREST)
+                            : GetCursorPos(&mouse) ? MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST)
+                                                   : MonitorFromWindow(frame_, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{};
     mi.cbSize = sizeof mi;
-    if (!GetMonitorInfoW(programScreen(frame_, opener_), &mi)) return;
+    if (!GetMonitorInfoW(screen, &mi)) return;
+    // the DJ program's window as far as it lies on its screen's work area (maximised, its edges stick out a little)
+    RECT area = mi.rcWork, shown{};
+    if (program && GetWindowRect(program, &shown) && !IntersectRect(&area, &shown, &mi.rcWork)) area = mi.rcWork;
     std::vector<placement::Spot> others;
     for (const auto& open : g_frames) {
         if (open.first == frame_ || !IsWindow(open.first) || !IsWindowVisible(open.first) || IsIconic(open.first))
@@ -667,7 +674,8 @@ void PluginView::placeFrame() {
         GetWindowRect(open.first, &o);
         others.push_back({o, open.second});
     }
-    const RECT to = placement::frameSpot(mi.rcWork, placedSize_.cx, placedSize_.cy, plugin_ ? plugin_->slot() : 0, others);
+    const RECT to = placement::frameSpot(mi.rcWork, area, placedSize_.cx, placedSize_.cy, plugin_ ? plugin_->slot() : 0,
+                                         Plugin::slotsInUse(), others);
     if (to.left != r.left || to.top != r.top)
         SetWindowPos(frame_, nullptr, to.left, to.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
