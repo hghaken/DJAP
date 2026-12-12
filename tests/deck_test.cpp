@@ -957,7 +957,7 @@ double toneFor(int p) {
         return 5000;
     case pToneBody:
     case pToneBodyFreq:
-        return 600;
+        return 550;
     case pToneUpperMid:
     case pToneUpperMidFreq:
     case pToneBands: // 10 -> 8 points: the upper-mid and the body leave
@@ -1100,19 +1100,19 @@ void clicks() {
                            a.second);
         std::printf("   EQ air point +6 dB, 10 points -> 4 -> 10 (12 kHz): %.2f\n", ratio);
         CHECK(ratio < 1.5);
-        // the same with the body point at 600 Hz: a 12 kHz tone hides a jump in its own large second difference
+        // the same with the body point at 550 Hz: a 12 kHz tone hides a jump in its own large second difference
         // (without the glide: air 1.37, body far over)
         ten[pToneAir] = 0;
         ten[pToneBody] = 6;
         fewer = ten;
         fewer[pToneBands] = 4;
-        const auto& b6 = tone(600);
+        const auto& b6 = tone(550);
         ratio = clickRatio(ten, ctl, {{frames(3.0), fewer, ctl}, {frames(3.3), ten, ctl}}, 3.0, 4.0, b6.first,
                            b6.second);
-        std::printf("   EQ body point +6 dB, 10 points -> 4 -> 10 (600 Hz): %.2f\n", ratio);
+        std::printf("   EQ body point +6 dB, 10 points -> 4 -> 10 (550 Hz): %.2f\n", ratio);
         CHECK(ratio < 1.5);
         // the auto tone's correction of a point that leaves use glides out with it (review of 0.1.473: no click test
-        // with the auto tone on while a point leaves use): the body flat, the auto tone at 100 % - a 600 Hz tone is
+        // with the auto tone on while a point leaves use): the body flat, the auto tone at 100 % - a 550 Hz tone is
         // far from the reference there, so the body carries a correction of several dB when it leaves at 3 s
         PresetValues autoTen = base;
         autoTen[pToneBands] = 10;
@@ -1121,7 +1121,7 @@ void clicks() {
         autoFewer[pToneBands] = 4;
         ratio = clickRatio(autoTen, ctl, {{frames(3.0), autoFewer, ctl}, {frames(3.3), autoTen, ctl}}, 3.0, 4.0,
                            b6.first, b6.second);
-        std::printf("   auto tone 100 %%, body point's correction, 10 points -> 4 -> 10 (600 Hz): %.2f\n", ratio);
+        std::printf("   auto tone 100 %%, body point's correction, 10 points -> 4 -> 10 (550 Hz): %.2f\n", ratio);
         CHECK(ratio < 1.5);
     }
 

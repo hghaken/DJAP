@@ -1272,6 +1272,28 @@ void coupled() {
         std::printf("   own count: 4 points with 7 bands - the high point rests; 10 points with 4 bands - the body "
                     "point moves with split 2\n");
     }
+    {
+        // the body's default sits on no MB split (client, 2026-12-12, "body andere standaard": at 600 Hz it was split
+        // 2 of 4 bands, so with Snap to bands and 9 or 10 points the two moved together from the start) - 550 Hz,
+        // near the middle of the low-mid (350) and the mid (1000), at least 5 % from every default split
+        CHECK(paramInfo(pToneBodyFreq).def == 550 && defaultValues()[pToneBodyFreq] == 550);
+        for (int b = 1; b <= kMaxBands; ++b) {
+            PresetValues d = defaultValues();
+            loadDefaultSplits(d, b);
+            for (int k = 0; k + 1 < b; ++k) {
+                const double split = d[static_cast<size_t>(pDensSplit1 + k)];
+                const bool clear = std::fabs(std::log(d[pToneBodyFreq] / split)) > std::log(1.05);
+                if (!clear) std::printf("   body %.0f Hz on split %d of %d bands (%.0f Hz)\n", d[pToneBodyFreq], k + 1, b, split);
+                CHECK(clear);
+            }
+        }
+        PresetValues w = defaultValues(); // 4 bands, ten points, everything else as shipped: split 2 moves alone
+        w[pDensBands] = 4;
+        loadDefaultSplits(w, 4);
+        w[pToneBands] = 10;
+        applyCoupled(w, {{pDensSplit2, 660.0}}, true);
+        CHECK(w[pDensSplit2] == 660 && w[pToneBodyFreq] == 550);
+    }
 }
 
 // The EQ's own point count (ToneBands, 2026-12-04): an EQ without the key - every EQ saved before - is "MB" (3, the

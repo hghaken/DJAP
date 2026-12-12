@@ -1082,7 +1082,7 @@ switches: a part with all its amounts at 0 is off. The Tone and Auto tone tabs h
 | | Low-mid | dB | -12 .. +12 | 0 | Bell: less takes out boom and mud. |
 | | Low-mid frequency | Hz | 150 .. 1000 | 350 | Centre of the low-mid bell. |
 | | Body | dB | -12 .. +12 | 0 | Bell: warmth and fullness of voices and instruments. In use from 9 points. |
-| | Body frequency | Hz | 300 .. 1500 | 600 | Centre of the body bell. |
+| | Body frequency | Hz | 300 .. 1500 | 550 | Centre of the body bell. |
 | | Mid | dB | -12 .. +12 | 0 | Bell: the body of voices and instruments. In use from 5 points. |
 | | Mid frequency | Hz | 400 .. 2500 | 1000 | Centre of the mid bell. |
 | | Upper-mid | dB | -12 .. +12 | 0 | Bell: nasal or honky tones, the bite of guitars. In use with 10 points. |
@@ -1113,7 +1113,7 @@ breakdowns and fades, so a quiet part does not change the sound.
 loudness preset, 6.3): one more point for each band over four, so with **5 bands** the **mid** (1 kHz) comes in, with
 **6** the **low** (180 Hz) too, with **7** the **high** (5 kHz) too. Or choose a count of the EQ's own, **4 to 10**,
 whatever the loudness preset has: 5 brings in the mid, 6 the low, 7 the high, **8** the **air** (12 kHz, above the
-treble), **9** the **body** (600 Hz) and **10** the **upper-mid** (1.8 kHz). From low to high the ten are bass, low,
+treble), **9** the **body** (550 Hz) and **10** the **upper-mid** (1.8 kHz). From low to high the ten are bass, low,
 low-mid, body, mid, upper-mid, presence, high, treble and air; each is set like the four. Click - or + beside the
 count, or turn the mouse wheel over it, for one point less or more - from **MB (6)** + gives 7 and - gives 5, and
 the count the MB Compressor gives is **MB** again; its arrow sets it back. A point the count leaves out is hidden and silent,

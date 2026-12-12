@@ -328,7 +328,9 @@ void ownCount() {
         double hz;
         int n;
     };
-    const Point fresh[] = {{pToneBody, 600, 3}, {pToneUpperMid, 1800, 5}, {pToneAir, 12000, 9}};
+    const PresetValues d = defaultValues(); // each new point measured at its default frequency
+    const Point fresh[] = {{pToneBody, d[pToneBodyFreq], 3}, {pToneUpperMid, d[pToneUpperMidFreq], 5},
+                           {pToneAir, d[pToneAirFreq], 9}};
     for (int count = kToneMbRule; count <= kTonePoints; ++count) {
         for (int bands : {1, 5, 7}) {
             PresetValues v = allOff();
@@ -428,10 +430,11 @@ void curve() {
     flat[pToneBassFreq] = 100;
     CHECK_NEAR(colourCurveDb(flat, autoDb, fs, 20), 3.0, 0.1);
     autoDb[0] = 0;
-    autoDb[3] = 3; // the body's: heard only while the body is in use
-    CHECK_NEAR(colourCurveDb(flat, autoDb, fs, 600), 0.0, 1e-12);
+    autoDb[3] = 3; // the body's: heard only while the body is in use - at its centre
+    const double body = flat[pToneBodyFreq];
+    CHECK_NEAR(colourCurveDb(flat, autoDb, fs, body), 0.0, 1e-12);
     flat[pToneBands] = kTonePoints;
-    CHECK_NEAR(colourCurveDb(flat, autoDb, fs, 600), 3.0, 0.01);
+    CHECK_NEAR(colourCurveDb(flat, autoDb, fs, body), 3.0, 0.01);
 }
 
 // The auto tone on every point in use (phase 2). Ten measuring bands; each point reads the error - the reference minus

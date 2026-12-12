@@ -245,7 +245,7 @@ enhancer frequency and bass split. (The earlier preset value
 | | bands | | MB | MB, 4..10 | how many points are in use (below): MB = max(4, the MB Compressor's bands) - what every EQ did until 2026-12-04 -, or a fixed count |
 | | low / frequency | dB / Hz | 0 / 180 | -12..+12 / 60..500 | bell, Q 0.9: kick and body; in use from 6 points (below) |
 | | low-mid / frequency | dB / Hz | 0 / 350 | -12..+12 / 150..1000 | bell, Q 0.9: boom and mud of older and live recordings |
-| | body / frequency | dB / Hz | 0 / 600 | -12..+12 / 300..1500 | bell, Q 0.9: warmth and fullness between the low-mid and the mid; in use from 9 points |
+| | body / frequency | dB / Hz | 0 / 550 | -12..+12 / 300..1500 | bell, Q 0.9: warmth and fullness between the low-mid and the mid; in use from 9 points; 550 Hz sits on no MB split (600 until 0.1.500 was split 2 of 4 bands) |
 | | mid / frequency | dB / Hz | 0 / 1000 | -12..+12 / 400..2500 | bell, Q 0.9: the body of voices and instruments; in use from 5 points |
 | | upper-mid / frequency | dB / Hz | 0 / 1800 | -12..+12 / 900..4000 | bell, Q 0.9: nasal or honky tones, the bite of guitars; in use with 10 points |
 | | presence / frequency | dB / Hz | 0 / 3000 | -12..+12 / 1000..6000 | bell, Q 0.9: voices and leads forward or back |
@@ -284,7 +284,7 @@ sample) and costs about 0.025 % of one core per deck (measured: the real deck at
 (stored as 3, `kToneMbRule`, the default) is the rule above, max(4, the MB Compressor's bands); **4 .. 10** is a fixed
 count, whatever the loudness preset has. Every EQ saved before has no `ToneBands` and reads as MB, so it sounds as it
 did (bit for bit: `colour_test` compares MB with the fixed count it stands for, all ten points set, at 1 .. 7 bands).
-Ten fixed places, low to high: bass, low, low-mid, **body** (600 Hz), mid, **upper-mid** (1.8 kHz), presence, high,
+Ten fixed places, low to high: bass, low, low-mid, **body** (550 Hz; 600 until 0.1.500), mid, **upper-mid** (1.8 kHz), presence, high,
 treble, **air** (12 kHz) - the three new bells fill the widest gaps (350 Hz - 1 kHz, 1 - 3 kHz) and the top above the
 treble's corner. The count brings them in in a fixed order: 4 the four, 5 the mid, 6 the low, 7 the high, 8 the air,
 9 the body, 10 the upper-mid (`kTonePointFrom`); a point out of use keeps its values and is silent and hidden as above.
@@ -294,7 +294,12 @@ points crowd the graphs. New ini keys `ToneBands`, `Body`, `BodyFrequency`, `Upp
 body, upper-mid and air (`toneSectionOf`: points 0..9 -> sections 0, 6, 1, 9, 7, 10, 2, 8, 3, 11). The EQ window's
 Tone tab sets the count with - and + behind its title ("Bands MB (6)", the mouse wheel too, a reset icon); the
 plug-in names it "MB" at its lowest value. Snap to bands is unchanged - it couples by frequency, so with two counts
-some splits have no point and some points no split. Phase 2 (the same week): the auto tone corrects every point in
+some splits have no point and some points no split. The body's default was 600 Hz, split 2 of 4 bands: with Snap to
+bands and 9 or 10 points the two moved together from the start; since 0.1.505 (client, 2026-12-12: "body andere
+standaard") it is 550 Hz, near the middle of the low-mid and the mid and at least 5 % from every default split
+(`settings_test` checks every band count). An own EQ keeps its body frequency (own EQs write every value); a shipped
+EQ whose body gain was changed and its frequency left at 600 reads 550 now (a shipped EQ writes only what differs).
+Phase 2 (the same week): the auto tone corrects every point in
 use (**Auto tone** below). The value MB in words, one rule for the windows and the settings file
 (`paramValueText` / `paramRangeText` in params.h, with "auto", "off" and "hold"): the range "MB, 4 .. 10", the reset
 value "MB"; the settings file's comment gives the number with it ("MB (3), 4 .. 10, reset value MB (3)"). An EQ's
@@ -405,7 +410,7 @@ switches with what it does beside it. `Settings::factoryReset` takes the shipped
 preset and EQ with its shipped values, the twelve sounds with their shipped parts - so the own presets, EQs and sounds
 are gone; a deck on a shipped sound keeps it (now with its shipped parts), any other deck (an own sound, or parts
 chosen apart) takes the default sound, Lelystad. Own sounds go too: they are made of loudness presets and EQs, and an
-own sound on shipped parts would still be the user's setting. The plug-in's kept choices per instance (`[Plugin]`,
+own sound on shipped parts would still be the user's setting (asked again on 2026-12-12, "1-ja": keep it so). The plug-in's kept choices per instance (`[Plugin]`,
 the decks of its own file) follow the same rule - sound, loudness preset and EQ; their look-ahead, oversampling, Mono
 and faders stay. Nothing else changes - the audio, the decks' faders, Mono and Bypass, the switches, the windows'
 places - and the other program's file is not touched. The window asks first, naming the own presets, EQs and sounds

@@ -170,7 +170,7 @@ const ParamInfo kInfo[kParamCount] = {
     {"Body", "Tone", "Body", "dB", -12, 12, 0, 0.5, 1, false,
      "Bell around its frequency, between the low-mid and the mid: warmth and fullness of voices and instruments; in "
      "use with 9 or 10 points (0 = off)"},
-    {"BodyFrequency", "Tone", "Body frequency", "Hz", 300, 1500, 600, 10, 0, false, "Centre of the body bell"},
+    {"BodyFrequency", "Tone", "Body frequency", "Hz", 300, 1500, 550, 10, 0, false, "Centre of the body bell"},
     {"UpperMid", "Tone", "Upper-mid", "dB", -12, 12, 0, 0.5, 1, false,
      "Bell around its frequency, between the mid and the presence: nasal or honky tones, the bite of guitars; in "
      "use with 10 points (0 = off)"},

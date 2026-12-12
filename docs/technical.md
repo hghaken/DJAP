@@ -385,7 +385,7 @@ Four to ten sections, each a state-variable filter (2.3):
 | Bass | low shelf, Q 0.71 | -12..+12 dB | 40..250 Hz (100) | always |
 | Low | bell, Q 0.9 | -12..+12 dB | 60..500 Hz (180) | from 6 points |
 | Low-mid | bell, Q 0.9 | -12..+12 dB | 150..1000 Hz (350) | always |
-| Body | bell, Q 0.9 | -12..+12 dB | 300..1500 Hz (600) | from 9 points |
+| Body | bell, Q 0.9 | -12..+12 dB | 300..1500 Hz (550) | from 9 points |
 | Mid | bell, Q 0.9 | -12..+12 dB | 400..2500 Hz (1000) | from 5 points |
 | Upper-mid | bell, Q 0.9 | -12..+12 dB | 900..4000 Hz (1800) | 10 points |
 | Presence | bell, Q 0.9 | -12..+12 dB | 1000..6000 Hz (3000) | always |
