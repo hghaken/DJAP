@@ -4,8 +4,8 @@
 // after a parameter change, after a project's state is stored and loaded into a new instance, in Bypass; and that
 // it tells the host its latency. No audio device: everything runs in memory.
 // Usage: plugin_test [--frames] [path to DJAP.vst3]   (default: the bundle of the same build)
-//   --frames: also the places of the host's windows around two plug-in windows (shows two small windows for 2 s;
-//   not in tools\run_tests.ps1)
+//   --frames: also the places of the host's windows around two plug-in windows (shows a few small windows for about
+//   5 s; not in tools\run_tests.ps1)
 #include "check.h"
 #include "deck.h"
 #include "params.h"
@@ -28,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <cwchar>
 #include <filesystem>
 #include <fstream>
 #include <limits>
@@ -990,8 +991,10 @@ int main(int argc, char** argv) {
         CHECK(alike == 0);
         for (Instance& x : inst) x.close();
     }
-    // 9. (--frames) the host's own window around each plug-in window keeps its place, one place per instance (client,
-    // 2026-10-30: "both come back at the same place - deck 2's"): two frames moved, closed, opened again
+    // 9. (--frames) the host's own window around each plug-in window opens in the middle of the screen of the host's
+    // main window, every time (client, 2026-12-12: "it opens outside the main screen where VDJ runs - let it always
+    // open in the middle of the screen where VDJ runs"), and a second deck's beside the first (client, 2026-10-30:
+    // "both come back at the same place - deck 2's"): two frames opened, moved, closed, opened again
     if (hostFrames) {
         const std::filesystem::path ini = std::filesystem::temp_directory_path() / "djap_plugin_test_frames.ini";
         std::error_code ec;
@@ -1013,10 +1016,15 @@ int main(int argc, char** argv) {
             HWND frame = nullptr;
             IPtr<IPlugView> view;
         };
-        auto show = [](Instance& i, int x, int y) { // a host's small window of its own around the plug-in's
+        // the host's main window (the DJ program's), and its small windows around the plug-in's - owned by the main
+        // window, or (`ofMain` false) by none: then the screen under the mouse counts (where the user clicked)
+        HWND mainWnd = CreateWindowExW(WS_EX_NOACTIVATE, L"STATIC", L"host", WS_POPUP | WS_CAPTION, 40, 40, 900, 700,
+                                       nullptr, nullptr, nullptr, nullptr);
+        ShowWindow(mainWnd, SW_SHOWNOACTIVATE);
+        auto show = [mainWnd](Instance& i, int x, int y, bool ofMain = true) {
             Shown s;
-            s.frame = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"frame",
-                                      WS_POPUP | WS_CAPTION, x, y, 200, 150, nullptr, nullptr, nullptr, nullptr);
+            s.frame = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"frame", WS_POPUP | WS_CAPTION, x,
+                                      y, 200, 150, ofMain ? mainWnd : nullptr, nullptr, nullptr, nullptr);
             s.view = owned(i.controller->createView(ViewType::kEditor));
             if (s.frame && s.view) s.view->attached(s.frame, kPlatformTypeHWND);
             ShowWindow(s.frame, SW_SHOWNOACTIVATE);
@@ -1030,13 +1038,39 @@ int main(int argc, char** argv) {
         auto at = [](HWND w) {
             RECT r{};
             GetWindowRect(w, &r);
-            return std::make_pair(static_cast<int>(r.left), static_cast<int>(r.top));
+            return r;
         };
-        {
+        // where a frame of that size belongs: the middle of the work area of the main window's monitor (or of another)
+        auto middle = [mainWnd](HWND frame, HMONITOR screen = nullptr) {
+            MONITORINFO mi{};
+            mi.cbSize = sizeof mi;
+            GetMonitorInfoW(screen ? screen : MonitorFromWindow(mainWnd, MONITOR_DEFAULTTONEAREST), &mi);
+            RECT f{};
+            GetWindowRect(frame, &f);
+            const LONG cx = f.right - f.left, cy = f.bottom - f.top;
+            const LONG x = std::max(mi.rcWork.left, (mi.rcWork.left + mi.rcWork.right - cx) / 2);
+            const LONG y = std::max(mi.rcWork.top, (mi.rcWork.top + mi.rcWork.bottom - cy) / 2);
+            return RECT{x, y, x + cx, y + cy};
+        };
+        auto same = [](const RECT& p, const RECT& q) {
+            return p.left == q.left && p.top == q.top && p.right == q.right && p.bottom == q.bottom;
+        };
+        auto print = [](const char* what, const RECT& r) {
+            std::printf("-- %s: %ld,%ld .. %ld,%ld\n", what, r.left, r.top, r.right, r.bottom);
+        };
+        for (int round = 0; round < 2; ++round) { // the second time after both were moved: the middle again
             Instance a, b;
             CHECK(a.open(module, &host) && b.open(module, &host));
-            Shown fa = show(a, 100, 100), fb = show(b, 140, 140);
+            Shown fa = show(a, 100, 100);
             pump(300);
+            const RECT ra = at(fa.frame);
+            print(round ? "instance 1 opened again" : "instance 1", ra);
+            CHECK(same(ra, middle(fa.frame)));
+            Shown fb = show(b, 140, 140);
+            pump(300);
+            const RECT rb = at(fb.frame);
+            print(round ? "instance 2 opened again" : "instance 2", rb);
+            CHECK(rb.left == ra.right && rb.top == ra.top); // beside deck 1, on its right
             SetWindowPos(fa.frame, nullptr, 200, 210, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             SetWindowPos(fb.frame, nullptr, 420, 430, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             pump(900);
@@ -1052,25 +1086,46 @@ int main(int argc, char** argv) {
             t << f.rdbuf();
             text = t.str();
         }
-        CHECK(text.find("PluginWindow1=200,210,") != std::string::npos);
-        CHECK(text.find("PluginWindow2=420,430,") != std::string::npos);
+        CHECK(text.find("PluginWindow1=") == std::string::npos); // no place kept for the host's windows
+        {
+            // a frame the host gives no owner: the screen under the mouse (one screen here: the same middle)
+            Instance a;
+            CHECK(a.open(module, &host));
+            Shown fa = show(a, 60, 60, false);
+            pump(300);
+            POINT mouse{};
+            GetCursorPos(&mouse);
+            print("instance 1 in a frame without an owner", at(fa.frame));
+            CHECK(same(at(fa.frame), middle(fa.frame, MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST))));
+            hide(fa);
+            a.close();
+        }
         {
             Instance a, b;
             CHECK(a.open(module, &host) && b.open(module, &host));
             Shown fa = show(a, 100, 100), fb = show(b, 140, 140);
             pump(300);
-            const auto pa = at(fa.frame), pb = at(fb.frame);
-            std::printf("-- the host's windows opened again: instance 1 at %d,%d, instance 2 at %d,%d\n", pa.first,
-                        pa.second, pb.first, pb.second);
-            CHECK(pa == std::make_pair(200, 210) && pb == std::make_pair(420, 430));
             // the spectrum and the analysis window of instance 2 name its deck (client, 2026-10-30)
             HWND view = FindWindowExW(fb.frame, nullptr, nullptr, nullptr);
             HWND meter = view ? GetDlgItem(view, 20) : nullptr, graphs = view ? GetDlgItem(view, 6) : nullptr;
             if (meter) SendMessageW(view, WM_COMMAND, MAKEWPARAM(20, 19), reinterpret_cast<LPARAM>(meter));
             if (graphs) SendMessageW(view, WM_COMMAND, MAKEWPARAM(6, BN_CLICKED), reinterpret_cast<LPARAM>(graphs));
-            for (const int edit : {4, 5}) // the loudness and the colour window (Edit... buttons)
-                if (HWND button = view ? GetDlgItem(view, edit) : nullptr)
-                    SendMessageW(view, WM_COMMAND, MAKEWPARAM(edit, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+            // the loudness and the EQ window: since 0.1.371 the Edit... button opens the Sound window (class
+            // APSoundWindow), whose two Edit... buttons (30, 31) open them
+            if (HWND button = view ? GetDlgItem(view, 4) : nullptr)
+                SendMessageW(view, WM_COMMAND, MAKEWPARAM(4, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+            pump(300);
+            HWND sound = nullptr;
+            EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM l) -> BOOL {
+                wchar_t c[64] = {};
+                GetClassNameW(w, c, 64);
+                if (std::wcscmp(c, L"APSoundWindow") == 0) *reinterpret_cast<HWND*>(l) = w;
+                return TRUE;
+            }, reinterpret_cast<LPARAM>(&sound));
+            CHECK(sound != nullptr);
+            for (const int edit : {30, 31})
+                if (HWND button = sound ? GetDlgItem(sound, edit) : nullptr)
+                    SendMessageW(sound, WM_COMMAND, MAKEWPARAM(edit, BN_CLICKED), reinterpret_cast<LPARAM>(button));
             pump(300);
             std::vector<std::wstring> titles;
             EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM l) -> BOOL {
@@ -1093,6 +1148,7 @@ int main(int argc, char** argv) {
             a.close();
             b.close();
         }
+        DestroyWindow(mainWnd);
         SetEnvironmentVariableW(L"DJAP_NO_UPDATE_CHECK", nullptr);
         scratchIni();
         std::filesystem::remove(ini, ec);

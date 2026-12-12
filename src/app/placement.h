@@ -12,6 +12,7 @@
 #include <functional>
 #include <map>
 #include <string>
+#include <vector>
 
 namespace ap::placement {
 
@@ -27,22 +28,31 @@ int messageBox(HWND owner, const wchar_t* text, const wchar_t* caption, UINT typ
 // function that saves the settings file); the plug-in while a window of its DLL is open, with the prefix "Plugin" -
 // its windows' names in the store (PluginSpectrum, ...), so the program's places stay the program's (client,
 // 2026-10-29: "the plug-in does not remember the windows' places and sizes"). Without a store a window is only
-// centred on the screen and nothing is remembered.
-void setStore(std::map<std::string, WindowPlace>* places, std::function<void()> save, const std::string& prefix = {});
+// centred on the screen and nothing is remembered. `ownersScreen` (the plug-in): a remembered place counts only on
+// its owner's monitor - the DJ program's screen, where the plug-in's window opens - else the window is centred there
+// (client, 2026-12-12: the plug-in's windows opened outside the screen where the DJ program runs).
+void setStore(std::map<std::string, WindowPlace>* places, std::function<void()> save, const std::string& prefix = {},
+              bool ownersScreen = false);
 
 // Called once after creating a window, with its name (the ini key: Main, Setup, Loudness, Colour, Analysis,
 // Spectrum, About) and its owner: the window goes to its remembered place - the size too when it can be resized -
-// if that place is still on a monitor; else it is centred on the screen (the owner's monitor, or the main one).
+// if that place is still on a monitor (in the plug-in: on its owner's); else it is centred on the screen (the owner's
+// monitor, or the main one).
 // From then on every move, resize, maximise or restore is remembered and saved (a drag once, when it ends).
 void remember(HWND wnd, const char* name, HWND owner);
 
-// A window of the host (the DJ program's frame around the plug-in's window - client, 2026-10-30: "the main window
-// does not keep its place after a restart"): moved - never sized - to the place remembered under `name`, if there is
-// one and its title bar is on a monitor; else nothing happens. True when it moved.
-bool moveTo(HWND wnd, const char* name);
-// Its place now into the store under `name`, saved when it changed (no subclass on a host's window: the plug-in's
-// DLL may be unloaded while the window lives on - the plug-in calls this itself).
-void note(HWND wnd, const char* name);
+// The DJ program's window around the plug-in's (client, 2026-12-12: "it opens outside the main screen where VDJ runs,
+// so I cannot adjust it - let it always open in the middle of the screen where VDJ runs"): where it goes when it
+// opens. `cx` x `cy` centred on `work` - the work area of the DJ program's monitor - with its top left inside it. When
+// that covers the window of another instance open at that moment (`others`: their windows now, and their slots), it
+// goes beside that one at the same height: a higher slot (deck 2) to its right, a lower one (deck 1) to its left, the
+// other side when that covers more, pushed into `work` when it sticks out (on a narrow screen the two then overlap
+// a little). Of all the places tried, the one that covers the least of the others.
+struct Spot {
+    RECT rect;
+    int slot;
+};
+RECT frameSpot(const RECT& work, int cx, int cy, int slot, const std::vector<Spot>& others);
 
 // The ShowWindow command that shows the window as remembered: restored when minimised, maximised the first time
 // when it was maximised last, else normal (a window already shown stays as it is).

@@ -1,5 +1,5 @@
 # Publishes the current commit to the public GitHub repository as one new commit on its main branch: the code without
-# the private working files (agent instructions, the hand-over), under the account's anonymous noreply address. The
+# the private working files (agent instructions, the plan, the hand-over), under the account's anonymous noreply address. The
 # local history stays private and is never pushed.
 # Usage: powershell -ExecutionPolicy Bypass -File tools\publish.ps1 [-Message <text>] [-DryRun] [-Release [-Notes <text>]]
 #   -Release  also a GitHub release v<version> on the public commit with release\DJAP-Setup-<version>.exe and its
@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
-$private = @('AGENTS.md', 'CLAUDE.md', '.claude', 'docs/handover.md', 'docs/IP License Reports')
+$private = @('AGENTS.md', 'CLAUDE.md', 'PLAN.md', '.claude', 'docs/handover.md', 'docs/IP License Reports')
 
 if (git status --porcelain --untracked-files=no) { throw "commit or stash the changes first: the public commit is made from HEAD" }
 

@@ -46,6 +46,7 @@ LRESULT CALLBACK cbtProc(int code, WPARAM wp, LPARAM lp) {
 std::map<std::string, WindowPlace>* g_places = nullptr;
 std::function<void()> g_save;
 std::string g_prefix; // the plug-in's: "Plugin"
+bool g_ownersScreen = false; // the plug-in's: a remembered place counts on the owner's monitor only
 const UINT_PTR kSubclass = 0x4A50; // the tracking subclass's id
 
 struct Tracked {
@@ -112,8 +113,9 @@ void centreOnScreen(HWND wnd, HWND owner) {
     SetWindowPos(wnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
-// The remembered place, if its title bar is still on a monitor (the screens may have changed since).
-bool restore(HWND wnd, const WindowPlace& p) {
+// The remembered place, if its title bar is still on a monitor (the screens may have changed since) - in the plug-in
+// on the owner's (the DJ program's screen).
+bool restore(HWND wnd, const WindowPlace& p, HWND owner) {
     RECT w;
     GetWindowRect(wnd, &w);
     const bool sizable = (GetWindowLongW(wnd, GWL_STYLE) & WS_THICKFRAME) != 0;
@@ -123,6 +125,10 @@ bool restore(HWND wnd, const WindowPlace& p) {
     MONITORINFO mi{};
     mi.cbSize = sizeof mi;
     if (!mon || !GetMonitorInfoW(mon, &mi)) return false;
+    if (g_ownersScreen && owner && IsWindow(owner)) {
+        const RECT o = normalRect(owner);
+        if (mon != MonitorFromRect(&o, MONITOR_DEFAULTTONEAREST)) return false;
+    }
     const int y = std::max<int>(p.y, mi.rcWork.top); // the title bar stays reachable
     SetWindowPos(wnd, nullptr, p.x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE);
     // on a monitor of another scale the window got that monitor's DPI on the way (and a scaled size): once more
@@ -162,10 +168,12 @@ int messageBox(HWND owner, const wchar_t* text, const wchar_t* caption, UINT typ
     return result;
 }
 
-void setStore(std::map<std::string, WindowPlace>* places, std::function<void()> save, const std::string& prefix) {
+void setStore(std::map<std::string, WindowPlace>* places, std::function<void()> save, const std::string& prefix,
+              bool ownersScreen) {
     g_places = places;
     g_save = std::move(save);
     g_prefix = prefix;
+    g_ownersScreen = ownersScreen;
 }
 
 namespace {
@@ -177,24 +185,44 @@ std::string keyOf(const char* name) {
 
 } // namespace
 
-bool moveTo(HWND wnd, const char* name) {
-    if (!wnd || !g_places) return false;
-    const auto it = g_places->find(keyOf(name));
-    if (it == g_places->end()) return false;
-    const WindowPlace& p = it->second;
-    RECT w;
-    GetWindowRect(wnd, &w);
-    const POINT title{p.x + (w.right - w.left) / 2, p.y + GetSystemMetricsForDpi(SM_CYCAPTION, GetDpiForWindow(wnd)) / 2 + 4};
-    MONITORINFO mi{};
-    mi.cbSize = sizeof mi;
-    HMONITOR mon = MonitorFromPoint(title, MONITOR_DEFAULTTONULL);
-    if (!mon || !GetMonitorInfoW(mon, &mi)) return false;
-    SetWindowPos(wnd, nullptr, p.x, std::max<int>(p.y, mi.rcWork.top), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    return true;
+namespace {
+
+// how much of the others `r` covers (touching is not covering)
+long long covered(const RECT& r, const std::vector<Spot>& others) {
+    long long area = 0;
+    for (const Spot& o : others) {
+        const long long w = std::min(r.right, o.rect.right) - std::max(r.left, o.rect.left);
+        const long long h = std::min(r.bottom, o.rect.bottom) - std::max(r.top, o.rect.top);
+        if (w > 0 && h > 0) area += w * h;
+    }
+    return area;
 }
 
-void note(HWND wnd, const char* name) {
-    if (wnd) store(wnd, Tracked{keyOf(name)});
+} // namespace
+
+RECT frameSpot(const RECT& work, int cx, int cy, int slot, const std::vector<Spot>& others) {
+    const int y = std::max<int>(work.top, (work.top + work.bottom - cy) / 2);
+    const auto at = [&](int x) {
+        x = std::max<int>(work.left, std::min<int>(x, work.right - cx)); // inside the screen, the top left first
+        return RECT{x, y, x + cx, y + cy};
+    };
+    RECT best = at((work.left + work.right - cx) / 2);
+    long long least = covered(best, others);
+    if (least == 0) return best;
+    const RECT middle = best;
+    for (const Spot& o : others) {
+        if (covered(middle, {o}) == 0) continue;
+        const int right = o.rect.right, left = o.rect.left - cx;
+        for (const int x : slot > o.slot ? std::vector<int>{right, left} : std::vector<int>{left, right}) {
+            const RECT r = at(x);
+            const long long c = covered(r, others);
+            if (c < least) {
+                best = r;
+                least = c;
+            }
+        }
+    }
+    return best;
 }
 
 void remember(HWND wnd, const char* name, HWND owner) {
@@ -205,7 +233,7 @@ void remember(HWND wnd, const char* name, HWND owner) {
         auto it = g_places->find(key);
         if (it != g_places->end()) p = &it->second;
     }
-    if (!p || !restore(wnd, *p)) centreOnScreen(wnd, owner);
+    if (!p || !restore(wnd, *p, owner)) centreOnScreen(wnd, owner);
     if (!g_places) return;
     Tracked* t = new Tracked{key, p && p->maximised, false};
     if (!SetWindowSubclass(wnd, trackProc, kSubclass, reinterpret_cast<DWORD_PTR>(t))) delete t;

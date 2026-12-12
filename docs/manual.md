@@ -1401,9 +1401,13 @@ the spectrum window, the Setup window and the right-click menu now.
   DJ software, the second, and so on (deck 1 and deck 2) - and come back when the DJ software starts again, also in DJ
   software that keeps nothing of a plug-in between sessions. A project of the DJ software that stores the plug-in's
   own data still wins. A loudness preset or EQ deleted since: Medium and Neutral.
-- **Window places.** The plug-in's windows (loudness, EQ, spectrum, analysis, Setup, About) open where they were
-  last. The plug-in's main window is a window of the DJ software; when the DJ software opens it somewhere else, the
-  plug-in moves it back to its last place (it never changes its size). The plug-in's windows name their deck in the title
+- **Window places.** The plug-in's main window is a window of the DJ software. Wherever the DJ software opens it, the
+  plug-in moves it to the middle of the screen the DJ software runs on (it never changes its size), every time it
+  opens - also with several monitors. With two decks' windows open, the second opens beside the first: deck 2 to the
+  right of deck 1, deck 1 to the left of deck 2 (on a narrow screen they overlap a little). Moved to a monitor of
+  another scale, the window takes that scale's size. The plug-in's other windows (loudness, EQ, spectrum, analysis,
+  Setup, About) open where they were last when that place is on the DJ software's screen; otherwise in the middle of
+  it. The plug-in's windows name their deck in the title
   bar: "Settings Loudness: DJAP Deck 1", "Settings EQ: DJAP Deck 1", "Spectrum: DJAP Deck 1", "Analysis: DJAP
   Deck 2" - deck 1 is the first plug-in opened.
 

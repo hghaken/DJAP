@@ -57,7 +57,8 @@ private:
     void meters();   // the meter panel from the deck
     void command(int id, int code);
     void updateNote(); // the version line: a newer version when the check found one
-    void followFrame(); // the host's frame around this window: to its remembered place once, then its place noted
+    void followFrame(); // the host's frame around this window: once shown, to the middle of the DJ program's screen
+    void placeFrame();  // (followFrame's move)
     // "DJAP Deck 1" for the first plug-in open (client, 2026-10-30: "the deck number in the spectrum's and the
     // analysis window's title bar"; the DJ program names its frames "Deck 1", "Deck 2" alike)
     std::wstring deckName() const;
@@ -68,12 +69,11 @@ private:
 
     Plugin* plugin_;
     // the DJ program's own window around this one (null: none of its own - the host's main window, which is never
-    // moved); its rectangle at the last tick and for how many ticks it has stood still
+    // moved); the size it was placed with, and for how many more ticks a new size (another screen's scale) places it again
     HWND frame_ = nullptr;
-    std::string frameName_; // its place's name: "Window1" for instance 1 (deck 1), "Window2", ...
     bool frameChecked_ = false;
-    RECT frameRect_{};
-    int frameStill_ = 0;
+    SIZE placedSize_{};
+    int settle_ = 0;
     // the Sound list with its Edit button (the Sound window) and the sound's two parts as text took the place of the
     // Loudness and EQ lists (client, 2026-11-13)
     HWND hwnd_ = nullptr, title_ = nullptr, version_ = nullptr, soundLabel_ = nullptr, sound_ = nullptr,

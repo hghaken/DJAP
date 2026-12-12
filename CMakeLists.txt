@@ -167,6 +167,11 @@ add_executable(winvolume_test tests/app/winvolume_test.cpp src/app/winvolume.cpp
 target_include_directories(winvolume_test PRIVATE tests)
 ap_own(winvolume_test)
 target_link_libraries(winvolume_test PRIVATE apapp)
+# where the DJ program's window around the plug-in's opens (pure geometry: no window is made)
+add_executable(placement_test tests/app/placement_test.cpp src/app/placement.cpp)
+target_include_directories(placement_test PRIVATE tests)
+ap_own(placement_test)
+target_link_libraries(placement_test PRIVATE apapp comctl32 user32)
 target_link_options(DJAPCmd PRIVATE /PDBALTPATH:%_PDB%)
 
 # ---- Plug-in for DJ software (src/plugin): the Steinberg SDK in third_party/vst3sdk (MIT; not committed) ----

@@ -66,7 +66,23 @@ void openPlaces(const std::filesystem::path& file) {
         std::filesystem::create_directories(g_placesFile.parent_path(), e); // a plug-in without the program
         const SettingsLock lock; // the program or another instance saving at the same moment waits
         g_places->saveMerged(g_placesFile, *g_placesBase, Settings::SaveRole::Guest);
-    }, "Plugin");
+    }, "Plugin", true); // a place counts on the DJ program's screen only (client, 2026-12-12)
+}
+
+// The DJ program's windows around the plug-in's windows now open, with their instances' slots: a second deck's
+// opens beside the first (placement::frameSpot).
+std::vector<std::pair<HWND, int>> g_frames;
+
+// The screen of the DJ program, where the plug-in's window opens (client, 2026-12-12: "let it always open in the
+// middle of the screen where VDJ runs", then "make it work with several monitors too"): the monitor of the window the
+// frame belongs to - the DJ program's main window - else the one under the mouse, where the user just clicked to open
+// it. Not the process's largest window: with a second screen that can be the DJ program's video output.
+HMONITOR programScreen(HWND frame) {
+    const HWND owner = GetAncestor(frame, GA_ROOTOWNER);
+    if (owner && owner != frame && IsWindowVisible(owner)) return MonitorFromWindow(owner, MONITOR_DEFAULTTONEAREST);
+    POINT mouse{};
+    if (GetCursorPos(&mouse)) return MonitorFromPoint(mouse, MONITOR_DEFAULTTONEAREST);
+    return MonitorFromWindow(frame, MONITOR_DEFAULTTONEAREST);
 }
 
 void closePlaces() {
@@ -222,8 +238,11 @@ void PluginView::teardown() {
     setupWnd_.close();
     if (hwnd_) {
         KillTimer(hwnd_, 1);
-        if (frame_ && IsWindow(frame_)) placement::note(frame_, frameName_.c_str()); // a move not noted yet (< 0.5 s)
+        g_frames.erase(std::remove_if(g_frames.begin(), g_frames.end(),
+                                      [this](const std::pair<HWND, int>& f) { return f.first == frame_; }),
+                       g_frames.end());
         frame_ = nullptr;
+        settle_ = 0;
         frameChecked_ = false;
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
@@ -387,10 +406,23 @@ LRESULT PluginView::handle(UINT msg, WPARAM wp, LPARAM lp) {
         contextMenu(pt.x, pt.y);
         return 0;
     }
-    case WM_DPICHANGED_AFTERPARENT:
+    case WM_DPICHANGED_AFTERPARENT: {
         dpi_ = GetDpiForWindow(hwnd_);
+        if (dpi_ == 0) dpi_ = 96;
+        // moved to a screen of another scale (client, 2026-12-12: "make it work with several monitors too"): the size
+        // at that scale too, and the host asked to fit its frame to it - else the window was laid out for the new
+        // scale inside the old size, cut off or with room to spare (followFrame then puts the frame in the middle
+        // again)
+        ViewRect want = sizeFor(dpi_);
+        if (want.getWidth() != rect.getWidth() || want.getHeight() != rect.getHeight()) {
+            setRect(want);
+            SetWindowPos(hwnd_, nullptr, 0, 0, want.getWidth(), want.getHeight(),
+                         SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            if (plugFrame) plugFrame->resizeView(this, &want);
+        }
         layout();
         return 0;
+    }
     default:
         break;
     }
@@ -544,40 +576,61 @@ void PluginView::meters() {
     setMeterView(meter_, data);
 }
 
-// The DJ program opens its window around the plug-in's where it likes and forgets the place (client, 2026-10-30: "the
-// main window does not keep its place after a restart of VDJ"): when it is first shown, that window goes to the place
-// remembered for this instance ("PluginWindow1" for the first one open) - moved, never sized - and from then on its place is noted once it has stood still for
-// half a second (a drag writes the file once, not at every tick). Only a window of the host's that holds little more
-// than this one: in a host that shows the plug-in inside its own main window nothing is moved.
+// The DJ program opens its window around the plug-in's where it likes - also on another screen than its own, where
+// the client could not reach it (client, 2026-12-12: "it opens outside the main screen where VDJ runs, so I cannot
+// adjust it - let it always open in the middle of the screen where VDJ runs"; until 0.1.479 it went back to the
+// place kept for its instance, `PluginWindow1`, wherever that was). When it is first shown, that window goes to the
+// middle of the DJ program's screen - moved, never sized - and beside another deck's window open there
+// (placement::frameSpot). Only a window of the host's that holds little more than this one: in a host that shows the
+// plug-in inside its own main window nothing is moved.
+// On a screen of another scale than where the DJ program opened it, the frame changes its size on the way (the
+// plug-in's window asks for its size at that scale, WM_DPICHANGED_AFTERPARENT): for a second after it was placed, a
+// new size puts it in the middle again with that size.
 void PluginView::followFrame() {
     if (!hwnd_) return;
-    if (!frameChecked_) {
-        HWND root = GetAncestor(hwnd_, GA_ROOT);
-        if (!root || root == hwnd_ || !IsWindowVisible(root) || IsIconic(root)) return; // not shown yet
-        frameChecked_ = true;
-        RECT r, mine;
-        GetWindowRect(root, &r);
-        GetWindowRect(hwnd_, &mine);
-        const bool own = r.right - r.left <= mine.right - mine.left + px(100) &&
-                         r.bottom - r.top <= mine.bottom - mine.top + px(200);
-        if (!own) return;
-        frame_ = root;
-        // one place per instance (client, 2026-10-30: "both come back at the same place - deck 2's")
-        frameName_ = "Window" + std::to_string(plugin_ ? plugin_->slot() : 0);
-        placement::moveTo(frame_, frameName_.c_str());
-        GetWindowRect(frame_, &frameRect_);
-        frameStill_ = 10; // where it was put: nothing to note
+    if (frameChecked_) {
+        if (!frame_ || settle_ <= 0) return;
+        --settle_;
+        RECT r{};
+        if (!IsWindow(frame_) || !GetWindowRect(frame_, &r)) return;
+        if (r.right - r.left != placedSize_.cx || r.bottom - r.top != placedSize_.cy) placeFrame();
         return;
     }
-    if (!frame_ || !IsWindow(frame_) || !IsWindowVisible(frame_) || IsIconic(frame_)) return;
-    RECT r;
+    HWND root = GetAncestor(hwnd_, GA_ROOT);
+    if (!root || root == hwnd_ || !IsWindowVisible(root) || IsIconic(root)) return; // not shown yet
+    frameChecked_ = true;
+    RECT r, mine;
+    GetWindowRect(root, &r);
+    GetWindowRect(hwnd_, &mine);
+    const bool own = r.right - r.left <= mine.right - mine.left + px(100) &&
+                     r.bottom - r.top <= mine.bottom - mine.top + px(200);
+    if (!own) return;
+    frame_ = root;
+    placeFrame();
+    g_frames.emplace_back(frame_, plugin_ ? plugin_->slot() : 0);
+    settle_ = 20; // 50 ms ticks
+}
+
+// The frame to the middle of the DJ program's screen, beside another deck's window (the frames in g_frames other than
+// this one).
+void PluginView::placeFrame() {
+    RECT r{};
     GetWindowRect(frame_, &r);
-    if (!EqualRect(&r, &frameRect_)) {
-        frameRect_ = r;
-        frameStill_ = 0;
-    } else if (frameStill_ < 10 && ++frameStill_ == 10) {
-        placement::note(frame_, frameName_.c_str());
+    placedSize_ = SIZE{r.right - r.left, r.bottom - r.top};
+    MONITORINFO mi{};
+    mi.cbSize = sizeof mi;
+    if (!GetMonitorInfoW(programScreen(frame_), &mi)) return;
+    std::vector<placement::Spot> others;
+    for (const auto& open : g_frames) {
+        if (open.first == frame_ || !IsWindow(open.first) || !IsWindowVisible(open.first) || IsIconic(open.first))
+            continue;
+        RECT o{};
+        GetWindowRect(open.first, &o);
+        others.push_back({o, open.second});
     }
+    const RECT to = placement::frameSpot(mi.rcWork, placedSize_.cx, placedSize_.cy, plugin_ ? plugin_->slot() : 0, others);
+    if (to.left != r.left || to.top != r.top)
+        SetWindowPos(frame_, nullptr, to.left, to.top, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void PluginView::command(int id, int code) {
