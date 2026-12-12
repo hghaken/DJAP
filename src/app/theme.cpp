@@ -2,6 +2,7 @@
 #include "theme.h"
 
 #include <commctrl.h>
+#include <dwmapi.h>
 #include <objidl.h>
 
 #include <algorithm>
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <cwchar>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace Gdiplus { // gdiplus.h uses min / max unqualified
@@ -599,6 +601,20 @@ void setBypass(HWND button, bool bypassed) {
     GetWindowTextW(button, now, 16);
     if (wcscmp(now, text) != 0) SetWindowTextW(button, text);
     setChecked(button, bypassed);
+}
+
+bool setDeckColour(HWND top, int deck) {
+    if (!top) return false;
+    // the attributes of Windows 11's DWM (dwmapi.h of older SDKs lacks them)
+    constexpr DWORD kBorderColour = 34, kCaptionColour = 35, kTextColour = 36;
+    constexpr COLORREF kDefault = 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT: Windows' own colour
+    const bool coloured = deck == 0 || deck == 1;
+    const COLORREF caption = coloured ? kDeckCaption[deck] : kDefault, text = coloured ? kDeckCaptionText : kDefault;
+    const std::pair<DWORD, COLORREF> set[] = {{kCaptionColour, caption}, {kTextColour, text}, {kBorderColour, caption}};
+    bool ok = true;
+    for (const auto& [attribute, value] : set)
+        ok = SUCCEEDED(DwmSetWindowAttribute(top, attribute, &value, sizeof value)) && ok;
+    return ok;
 }
 
 } // namespace ap::theme

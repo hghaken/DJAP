@@ -724,6 +724,7 @@ void Plugin::openSoundWindow(HWND owner) {
                 openEditor(kind == PresetKind::Colour, owner, {}, preset);
             });
         soundWindow_->setDeckName(L"this plug-in");
+        soundWindow_->setTitleDeck(slot_ - 1); // the title bar in this deck's colour (theme::setDeckColour)
     }
     settings_.deck[0].sound = soundName();
     soundWindow_->show(owner, settings_.deck[0].sound, 0);
@@ -911,6 +912,7 @@ void Plugin::openEditor(bool colour, HWND owner, const std::string& tab, const s
         e->setDeckName(L"this plug-in");
         const std::wstring deck = L"DJAP Deck " + std::to_wstring(slot_); // the deck, not the preset (client, 2026-10-30)
         e->setWindowTitle((colour ? L"Settings EQ: " : L"Settings Loudness: ") + deck);
+        e->setTitleDeck(slot_ - 1); // the title bar in this deck's colour (theme::setDeckColour)
         e->setLive(editorLive_);
         // Snap to bands: a split moved in one window moves an EQ point in the other, and the other way round
         e->onOtherChanged([this, colour] {

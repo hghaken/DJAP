@@ -245,6 +245,7 @@ void SpectrumWindow::setTitle() {
     if (title == title_) return; // only when it changed (refresh() asks 20 times a second)
     title_ = title;
     SetWindowTextW(hwnd_, title.c_str());
+    theme::setDeckColour(hwnd_, source_.titleDeck(deck_)); // the title bar in the deck's colour
 }
 
 spectrum::Data SpectrumWindow::data() const {

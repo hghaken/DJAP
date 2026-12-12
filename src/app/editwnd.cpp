@@ -467,6 +467,8 @@ void EditWindow::show(HWND owner, const std::string& preset, int deck, const std
         SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
         placement::remember(hwnd_, colour() ? "Colour" : "Loudness", owner);
     }
+    // the title bar in the deck's colour - each time: one window serves both decks of the program
+    theme::setDeckColour(hwnd_, titleDeck_ ? *titleDeck_ : settings_.decks == 2 ? deck_ : -1);
     select(preset);
     if (!tab.empty() && std::find(tabStages_.begin(), tabStages_.end(), tab) != tabStages_.end()) selectTab(tab);
     ShowWindow(hwnd_, placement::showCommand(hwnd_));

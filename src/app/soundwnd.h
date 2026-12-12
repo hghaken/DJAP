@@ -13,6 +13,7 @@
 #include <windows.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 
 namespace ap {
@@ -36,6 +37,9 @@ public:
     HWND hwnd() const { return hwnd_; }
     // What the window calls deck A (the plug-in: "this plug-in"), and whether there is a deck B.
     void setDeckName(const std::wstring& name) { deckA_ = name; }
+    // The deck whose colour the title bar takes (theme::setDeckColour; client, 2026-12-12: "all windows of a deck"):
+    // the plug-in's own number - 1. Not set: the deck shown, while the program has two decks.
+    void setTitleDeck(int deck) { titleDeck_ = deck; }
     // The module whose window class this is: the program (by default), or the plug-in DLL - which removes it before
     // it is unloaded.
     static void setModule(HINSTANCE instance);
@@ -67,6 +71,7 @@ private:
     theme::Metal metal_;
     std::string current_; // the sound shown (empty: the deck has none)
     int deck_ = 0;
+    std::optional<int> titleDeck_; // setTitleDeck
     std::wstring deckA_ = L"deck A";
     bool filling_ = false;
     RECT line_ = {}; // the line between the sound and its parts, painted by the window

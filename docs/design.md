@@ -802,6 +802,28 @@ tint instead of white (client, 2026-10-25): edit fields and lists through their 
 lists and the preset window's tabs drawn by the program (rounded tabs, the chosen one joined to a line under the
 strip).
 
+Deck colours (client, 2026-12-12, with the plug-in's two windows over the DJ program: "deck 1 a blue and deck 2 a
+red background, the same as the VDJ decks", "keep a strong contrast with the title text"; asked which windows: "all
+windows of a deck"): the title bar of every window of one deck in the DJ program's deck colour - deck 1 / A
+RGB(21, 108, 137), deck 2 / B RGB(172, 47, 55), measured on the DJ program's deck effect slots in the client's
+screenshot - with white text (5.9 : 1 and 6.6 : 1; black would give 3.5 and 3.2) and the border in the same colour.
+`theme::setDeckColour(hwnd, deck)`: Windows 11's DWM attributes `DWMWA_CAPTION_COLOR`, `DWMWA_TEXT_COLOR`,
+`DWMWA_BORDER_COLOR`; deck 0 blue, 1 red, any other `DWMWA_COLOR_DEFAULT`; true when Windows took all three (before
+build 22000 the call fails and the title bar stays). Drawing the title bar ourselves (WM_NCPAINT, a custom frame) was
+not chosen: the caption buttons, snap layouts and scales redone, and impossible for the host's frame. Program: the
+Sound, loudness, EQ and spectrum windows by the deck they show (one window serves both decks: set at every `show`,
+the spectrum window with its title), only with two decks; the main window, the analysis window (both decks' rows),
+Setup, Health, About and the name prompt keep Windows' colours. Plug-in: its number - 1 (`PluginView::titleDeck`, the
+same number as its seat): the host's frame around it (in `followFrame`, once it is the plug-in's own; only its DWM
+colours change, and Windows' own come back in `teardown` when the view leaves it) and its Sound, loudness, EQ,
+spectrum and analysis windows (`setTitleDeck`, `SpectrumSource::titleDeck`, `AnalysisSource::titleDeck`); a third
+or fourth plug-in, Setup and About: Windows' colours. Tests: `theme_test` (the colours, the contrast, Windows taking
+them); `plugin_test --frames` reads the frames' and instance 2's windows' title bars as they draw themselves
+(`PrintWindow` with `PW_RENDERFULLCONTENT`, in the window's own DPI awareness - read from the screen, another window
+sometimes lay over the point) - blue, red, and Windows' own after the view left its frame; the program's windows
+were read from the screen by a GUI test (deck A / B, the spectrum's A again, one channel, the main and analysis
+windows).
+
 Icon (client, 2026-10-25: a nice icon in the style of the client's own player): a dark brushed-metal tile with rounded corners, a
 round dark dial with a light ring and on it a compressor curve - the input in amber going straight up, the output in
 teal bending over at the knee towards the ceiling - and three level bars rising at the top right (teal, teal,

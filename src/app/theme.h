@@ -66,4 +66,14 @@ void setBypass(HWND button, bool bypassed);
 // Call it on the finished picture, before it goes to the screen.
 void greyOut(HDC dc, const RECT& r);
 
+// The title bars of a deck's windows in its DJ program's deck colour (client, 2026-12-12: "deck 1 a blue and deck 2
+// a red background, the same as the VDJ decks", "keep a strong contrast with the title text", "all windows of a
+// deck"): the DJ program's blue and red, measured on its deck effect slots; white text (5.9 : 1 and 6.6 : 1 - black would give
+// 3.5 and 3.2). Deck 0 blue, 1 red; any other (-1: no deck, 2: a third plug-in) Windows' own colours. Caption, text and
+// border through DWM (Windows 11, build 22000 and later): true when Windows took all three; before Windows 11 the call
+// fails and the title bar stays as it is. Nothing else of the window changes - it may be the host's frame.
+constexpr COLORREF kDeckCaption[2] = {RGB(21, 108, 137), RGB(172, 47, 55)};
+constexpr COLORREF kDeckCaptionText = RGB(255, 255, 255);
+bool setDeckColour(HWND top, int deck);
+
 } // namespace ap::theme

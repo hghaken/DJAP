@@ -23,6 +23,7 @@
 #include <windows.h>
 
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -63,6 +64,9 @@ public:
     // A fixed title bar instead of "Loudness: <preset>" (the plug-in: "Settings Loudness: DJAP Deck 1" - client, 2026-10-30:
     // the preset's name in the title is superfluous, the list shows it).
     void setWindowTitle(const std::wstring& title) { windowTitle_ = title; }
+    // The deck whose colour the title bar takes (theme::setDeckColour; client, 2026-12-12: "all windows of a deck"):
+    // the plug-in's own number - 1. Not set: the deck shown, while the program has two decks.
+    void setTitleDeck(int deck) { titleDeck_ = deck; }
     // The module whose window classes these are: the program (by default), or the plug-in DLL - which removes them
     // before it is unloaded (a class left behind would point into freed code).
     static void setModule(HINSTANCE instance);
@@ -137,6 +141,7 @@ private:
     theme::Metal metal_;
     std::string current_;
     int deck_ = 0;
+    std::optional<int> titleDeck_; // setTitleDeck
     int shownBands_ = -1; // the band count the graphs were given (deckBands)
     std::wstring deckA_ = L"deck A";
     std::wstring windowTitle_; // empty: "Loudness: <preset>" / "Colour: <colour>"

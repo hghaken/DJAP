@@ -62,6 +62,10 @@ private:
     // "DJAP Deck 1" for the first plug-in open (client, 2026-10-30: "the deck number in the spectrum's and the
     // analysis window's title bar"; the DJ program names its frames "Deck 1", "Deck 2" alike)
     std::wstring deckName() const;
+    // The deck colour of this plug-in's windows - its frame's title bar and those of the windows it opens
+    // (theme::setDeckColour; client, 2026-12-12: "deck 1 a blue and deck 2 a red background, the same as the VDJ
+    // decks", "all windows of a deck"): the plug-in's own number - 1, the same number as its seat.
+    int titleDeck() const;
     int px(int v) const { return MulDiv(v, static_cast<int>(dpi_), 96); }
     static Steinberg::ViewRect sizeFor(UINT dpi);
     // where the meter panel starts: the margin and the two rows above it (the program's MainWindow::meterTop)
@@ -92,6 +96,7 @@ private:
         std::wstring title(int) const override;
         bool processing(int) const override;
         std::wstring windowTitle() const override { return L"Analysis: " + view_.deckName(); }
+        int titleDeck() const override { return view_.titleDeck(); }
 
     private:
         const PluginView& view_;
@@ -110,6 +115,7 @@ private:
         PresetValues values(int d) const override { return view_.graphsSource_.values(d); }
         bool processing(int d) const override { return view_.graphsSource_.processing(d); }
         std::wstring deckName(int) const override { return view_.deckName(); }
+        int titleDeck(int) const override { return view_.titleDeck(); }
         std::vector<std::string> names(bool colour) const override;
         int chosen(int d, bool colour) const override;
         std::string chosenName(int d, bool colour) const override;

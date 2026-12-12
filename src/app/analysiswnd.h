@@ -30,6 +30,9 @@ public:
     virtual std::wstring title(int d) const = 0;  // "Deck A   Medium"
     virtual bool processing(int d) const = 0;     // false: bypassed
     virtual std::wstring windowTitle() const { return L"Analysis"; } // the plug-in's names its deck
+    // The deck colour of the window's title bar (theme::setDeckColour): the program's window shows both decks - none;
+    // the plug-in's shows its own deck (client, 2026-12-12: "all windows of a deck").
+    virtual int titleDeck() const { return -1; }
 };
 
 class AnalysisWindow {

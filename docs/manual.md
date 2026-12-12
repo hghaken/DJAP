@@ -366,6 +366,12 @@ the copyright and licences with the ASIO Compatible logo, the updates, a link to
 when the mouse rests on it. The window can be made as large as you like; it cannot be made smaller than the size
 that still shows every meter row and a readable spectrum.
 
+With two decks, on Windows 11, a window that belongs to one deck has a title bar in that deck's colour with white
+text: deck A blue, deck B red. That is the Sound window, the loudness and EQ windows and the spectrum window. Such a
+window opened again for the other deck takes that deck's colour, and the spectrum window changes colour with its
+A / B buttons. The main window, the analysis window (both decks), Setup, Health and About keep the normal title bar,
+and so does every window with one channel and on Windows 10.
+
 ### 4.1 The deck strip
 
 - **Title row.** The deck's name and its route on two lines, for example `In: ASIO: inputs 1-2` above `Out: ASIO:
@@ -1412,6 +1418,11 @@ the spectrum window, the Setup window and the right-click menu now.
   middle of it. The plug-in's windows name their deck in the title
   bar: "Settings Loudness: DJAP Deck 1", "Settings EQ: DJAP Deck 1", "Spectrum: DJAP Deck 1", "Analysis: DJAP
   Deck 2" - deck 1 is the first plug-in opened.
+- **Deck colours.** On Windows 11 every window of a deck has a title bar in that deck's colour, with white text: deck 1
+  blue and deck 2 red, the colours of the first two decks in common DJ software. That is the DJ software's window
+  around the plug-in and the plug-in's Sound, loudness, EQ, spectrum and analysis windows. The plug-in changes nothing
+  else of the DJ software's window, and gives it its own colours back when the plug-in's window closes. A third or
+  fourth plug-in, Setup and About keep the normal title bar. Windows 10 keeps the normal title bars.
 
 ### 9.4 Updates
 

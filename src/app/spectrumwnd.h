@@ -45,6 +45,9 @@ public:
     virtual PresetValues values(int d) const = 0;   // the deck's chain values: its loudness preset with its colour
     virtual bool processing(int d) const = 0;       // false: bypassed
     virtual std::wstring deckName(int d) const = 0; // "Deck A", "Channel", "DJAP"
+    // The deck colour of the window's title bar while it shows deck d (theme::setDeckColour: 0 blue, 1 red, else
+    // Windows' own; client, 2026-12-12: "all windows of a deck").
+    virtual int titleDeck(int) const { return -1; }
     // The Loudness (colour = false) and Colour lists: their entries, the deck's choice (-1: none of them), its name
     // for the title, and a choice made in the window.
     virtual std::vector<std::string> names(bool colour) const = 0;
@@ -82,6 +85,7 @@ public:
     PresetValues values(int d) const override { return settings_.deckValues(d); }
     bool processing(int d) const override { return settings_.deck[d].processing; }
     std::wstring deckName(int d) const override;
+    int titleDeck(int d) const override { return settings_.decks == 2 ? d : -1; } // one channel: no colour
     std::vector<std::string> names(bool colour) const override;
     int chosen(int d, bool colour) const override;
     std::string chosenName(int d, bool colour) const override;

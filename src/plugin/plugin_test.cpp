@@ -26,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <cstdio>
 #include <cstring>
 #include <cwchar>
@@ -1063,6 +1064,40 @@ int main(int argc, char** argv) {
         auto print = [](const char* what, const RECT& r) {
             std::printf("-- %s: %ld,%ld .. %ld,%ld\n", what, r.left, r.top, r.right, r.bottom);
         };
+        // The colour of a window's title bar, 3/5 across it, as the window draws itself with its frame (PrintWindow,
+        // PW_RENDERFULLCONTENT: what DWM composes - whatever lies over it on the screen; Windows does not tell a
+        // caption colour back), in the window's own DPI awareness so that its places match its picture. The deck
+        // colours (client, 2026-12-12: "deck 1 a blue and deck 2 a red background, the same as the VDJ decks", "all
+        // windows of a deck"): theme::kDeckCaption.
+        const COLORREF kBlue = RGB(21, 108, 137), kRed = RGB(172, 47, 55);
+        auto caption = [&pump](HWND w, const char* what) {
+            pump(300);
+            const DPI_AWARENESS_CONTEXT old = SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(w));
+            RECT wr{};
+            GetWindowRect(w, &wr);
+            TITLEBARINFO t{};
+            t.cbSize = sizeof t;
+            GetTitleBarInfo(w, &t);
+            HDC sdc = GetDC(nullptr), mdc = CreateCompatibleDC(sdc);
+            HBITMAP b = CreateCompatibleBitmap(sdc, wr.right - wr.left, wr.bottom - wr.top);
+            HGDIOBJ ob = SelectObject(mdc, b);
+            PrintWindow(w, mdc, PW_RENDERFULLCONTENT);
+            const COLORREF c = GetPixel(mdc, t.rcTitleBar.left - wr.left + (t.rcTitleBar.right - t.rcTitleBar.left) * 3 / 5,
+                                        (t.rcTitleBar.top + t.rcTitleBar.bottom) / 2 - wr.top);
+            SelectObject(mdc, ob);
+            DeleteObject(b);
+            DeleteDC(mdc);
+            ReleaseDC(nullptr, sdc);
+            SetThreadDpiAwarenessContext(old);
+            std::printf("-- %s: title bar %u,%u,%u\n", what, static_cast<unsigned>(c & 0xFF),
+                        static_cast<unsigned>(c >> 8 & 0xFF), static_cast<unsigned>(c >> 16 & 0xFF));
+            return c;
+        };
+        auto sameColour = [](COLORREF p, COLORREF q) {
+            for (const int shift : {0, 8, 16})
+                if (std::abs(static_cast<int>(p >> shift & 0xFF) - static_cast<int>(q >> shift & 0xFF)) > 12) return false;
+            return true;
+        };
         { // the main window's place, and the row's middle
             const RECT m = at(mainWnd);
             print("the host's main window", m);
@@ -1081,9 +1116,18 @@ int main(int argc, char** argv) {
             print(round ? "instance 2 opened again" : "instance 2", rb);
             CHECK(same(rb, middle(fb.frame, 1, 2))); // right of it
             CHECK(rb.left == ra.right && rb.top == ra.top); // beside deck 1, on its right
+            // the host's frames in the decks' colours: deck 1 blue, deck 2 red
+            CHECK(sameColour(caption(fa.frame, "instance 1's frame"), kBlue));
+            CHECK(sameColour(caption(fb.frame, "instance 2's frame"), kRed));
             SetWindowPos(fa.frame, nullptr, 200, 210, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             SetWindowPos(fb.frame, nullptr, 420, 430, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
             pump(900);
+            if (round == 0) { // the view leaves its frame: the host's frame gets Windows' own colours back
+                fa.view->removed();
+                fa.view = nullptr;
+                const COLORREF c = caption(fa.frame, "instance 1's frame without the view");
+                CHECK(!sameColour(c, kBlue) && !sameColour(c, kRed));
+            }
             hide(fa);
             hide(fb);
             a.close();
@@ -1137,22 +1181,31 @@ int main(int argc, char** argv) {
                 if (HWND button = sound ? GetDlgItem(sound, edit) : nullptr)
                     SendMessageW(sound, WM_COMMAND, MAKEWPARAM(edit, BN_CLICKED), reinterpret_cast<LPARAM>(button));
             pump(300);
-            std::vector<std::wstring> titles;
+            std::vector<std::pair<HWND, std::wstring>> titles;
             EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM l) -> BOOL {
                 wchar_t t[256] = {};
                 GetWindowTextW(w, t, 256);
-                reinterpret_cast<std::vector<std::wstring>*>(l)->push_back(t);
+                reinterpret_cast<std::vector<std::pair<HWND, std::wstring>>*>(l)->emplace_back(w, t);
                 return TRUE;
             }, reinterpret_cast<LPARAM>(&titles));
             bool spectrum = false, analysis = false, loudness = false, colourWnd = false;
-            for (const std::wstring& t : titles) {
+            for (const auto& [w, t] : titles) {
+                const bool deck2 = t == L"Spectrum: DJAP Deck 2" || t == L"Analysis: DJAP Deck 2" ||
+                                   t == L"Settings Loudness: DJAP Deck 2" || t == L"Settings EQ: DJAP Deck 2";
                 if (t == L"Spectrum: DJAP Deck 2") spectrum = true;
                 if (t == L"Analysis: DJAP Deck 2") analysis = true;
                 if (t == L"Settings Loudness: DJAP Deck 2") loudness = true;
                 if (t == L"Settings EQ: DJAP Deck 2") colourWnd = true;
                 if (t.find(L"DJAP Deck") != std::wstring::npos) std::printf("-- title: %ls\n", t.c_str());
+                // every window of deck 2 in its red (client, 2026-12-12: "all windows of a deck")
+                if (deck2) {
+                    std::string what; // (ASCII titles)
+                    for (const wchar_t ch : t) what += static_cast<char>(ch);
+                    CHECK(sameColour(caption(w, what.c_str()), kRed));
+                }
             }
             CHECK(spectrum && analysis && loudness && colourWnd);
+            if (sound) CHECK(sameColour(caption(sound, "Sound window of instance 2"), kRed));
             hide(fa);
             hide(fb);
             a.close();

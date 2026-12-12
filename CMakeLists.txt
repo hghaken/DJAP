@@ -139,7 +139,7 @@ add_executable(DJAP WIN32
     src/app/app.rc
     src/app/app.manifest)
 ap_own(DJAP)
-target_link_libraries(DJAP PRIVATE apapp comctl32 gdi32 gdiplus user32 uxtheme dbghelp winhttp)
+target_link_libraries(DJAP PRIVATE apapp comctl32 gdi32 gdiplus user32 uxtheme dwmapi dbghelp winhttp)
 # the .exe names its symbol file without the build folder (the setup is public; the .pdb stays local)
 target_link_options(DJAP PRIVATE /PDBALTPATH:%_PDB%)
 endif()
@@ -172,6 +172,11 @@ add_executable(placement_test tests/app/placement_test.cpp src/app/placement.cpp
 target_include_directories(placement_test PRIVATE tests)
 ap_own(placement_test)
 target_link_libraries(placement_test PRIVATE apapp comctl32 user32)
+# the deck colours of the title bars: the colours, their contrast, Windows taking them (one hidden window)
+add_executable(theme_test tests/app/theme_test.cpp src/app/theme.cpp)
+target_include_directories(theme_test PRIVATE tests src/app)
+ap_own(theme_test)
+target_link_libraries(theme_test PRIVATE apapp comctl32 gdi32 gdiplus user32 uxtheme dwmapi)
 target_link_options(DJAPCmd PRIVATE /PDBALTPATH:%_PDB%)
 
 # ---- Plug-in for DJ software (src/plugin): the Steinberg SDK in third_party/vst3sdk (MIT; not committed) ----

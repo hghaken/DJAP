@@ -225,6 +225,7 @@ void AnalysisWindow::show(HWND owner) {
         AdjustWindowRectExForDpi(&r, WS_OVERLAPPEDWINDOW, FALSE, 0, dpi_);
         SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
         placement::remember(hwnd_, "Analysis", owner);
+        theme::setDeckColour(hwnd_, source_.titleDeck()); // the title bar in its deck's colour (the plug-in's)
     }
     ShowWindow(hwnd_, placement::showCommand(hwnd_));
     SetForegroundWindow(hwnd_);

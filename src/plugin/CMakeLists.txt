@@ -47,7 +47,7 @@ smtg_add_vst3plugin(DJAPPlugin PACKAGE_NAME "DJAP" SOURCES_LIST
     pluginsetup.cpp
     ${CMAKE_SOURCE_DIR}/src/app/updater.cpp)
 target_include_directories(DJAPPlugin PRIVATE ${CMAKE_SOURCE_DIR}/src/app "${CMAKE_BINARY_DIR}/generated")
-target_link_libraries(DJAPPlugin PRIVATE sdk apcore comctl32 gdi32 gdiplus user32 uxtheme shell32 ole32 winhttp)
+target_link_libraries(DJAPPlugin PRIVATE sdk apcore comctl32 gdi32 gdiplus user32 uxtheme dwmapi shell32 ole32 winhttp)
 # the window parts use common controls 6 from the DLL's own manifest (whatever the host's says)
 target_compile_definitions(DJAPPlugin PRIVATE ${AP_DEFINES} ISOLATION_AWARE_ENABLED=1)
 target_compile_options(DJAPPlugin PRIVATE ${AP_OPTIONS} /W4 /WX /fp:precise /EHsc)

@@ -61,6 +61,8 @@ void SoundWindow::show(HWND owner, const std::string& sound, int deck) {
         SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
         placement::remember(hwnd_, "Sound", owner);
     }
+    // the title bar in the deck's colour - each time: one window serves both decks of the program
+    theme::setDeckColour(hwnd_, titleDeck_ ? *titleDeck_ : settings_.decks == 2 ? deck_ : -1);
     select(sound);
     ShowWindow(hwnd_, placement::showCommand(hwnd_));
     SetForegroundWindow(hwnd_);
