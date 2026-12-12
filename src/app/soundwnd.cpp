@@ -61,8 +61,7 @@ void SoundWindow::show(HWND owner, const std::string& sound, int deck) {
         SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
         placement::remember(hwnd_, "Sound", owner);
     }
-    // the title bar in the deck's colour - each time: one window serves both decks of the program
-    theme::setDeckColour(hwnd_, titleDeck_ ? *titleDeck_ : settings_.decks == 2 ? deck_ : -1);
+    colourTitle(); // each time: one window serves both decks of the program
     select(sound);
     ShowWindow(hwnd_, placement::showCommand(hwnd_));
     SetForegroundWindow(hwnd_);
@@ -72,6 +71,14 @@ void SoundWindow::refresh() {
     if (!hwnd_) return;
     if (!current_.empty() && !settings_.findSound(current_)) current_ = settings_.deck[deck_].sound;
     fill();
+    colourTitle();
+}
+
+// The title bar in the colour of the deck shown (client, 2026-12-12: "all windows of a deck"): the plug-in's fixed deck
+// (setTitleDeck), else in the program the deck shown with two decks, none with one channel - at each show, and at each
+// refresh: the deck count can change in Setup while the window is open.
+void SoundWindow::colourTitle() {
+    theme::setDeckColour(hwnd_, titleDeck_ ? *titleDeck_ : settings_.decks == 2 ? deck_ : -1);
 }
 
 void SoundWindow::select(const std::string& sound) {

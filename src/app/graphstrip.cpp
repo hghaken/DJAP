@@ -527,6 +527,7 @@ void GraphStrip::paint(HDC target) {
     HGDIOBJ oldFont = SelectObject(dc, font_);
     HGDIOBJ oldBmp = SelectObject(dc, still_);
     SetBkMode(dc, TRANSPARENT);
+    if (stillStale()) stillDirty_ = true;
     if (stillDirty_) {
         icons_.clear();
         moreIcons_.clear();

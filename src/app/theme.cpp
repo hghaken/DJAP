@@ -607,9 +607,7 @@ bool setDeckColour(HWND top, int deck) {
     if (!top) return false;
     // the attributes of Windows 11's DWM (dwmapi.h of older SDKs lacks them)
     constexpr DWORD kBorderColour = 34, kCaptionColour = 35, kTextColour = 36;
-    constexpr COLORREF kDefault = 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT: Windows' own colour
-    const bool coloured = deck == 0 || deck == 1;
-    const COLORREF caption = coloured ? kDeckCaption[deck] : kDefault, text = coloured ? kDeckCaptionText : kDefault;
+    const COLORREF caption = deckCaption(deck), text = deckCaptionText(deck);
     const std::pair<DWORD, COLORREF> set[] = {{kCaptionColour, caption}, {kTextColour, text}, {kBorderColour, caption}};
     bool ok = true;
     for (const auto& [attribute, value] : set)

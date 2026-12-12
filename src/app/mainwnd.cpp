@@ -116,6 +116,7 @@ MainWindow::MainWindow(Settings& settings, std::filesystem::path iniFile, AudioI
           applyAll(); // routes, and deck B's preset when the presets were just linked
           editor_.refresh();
           colourEditor_.refresh();
+          soundWindow_.refresh(); // its title bar's colour: with one channel none
           recoverAudio(); // a Start that failed: the tries begin now (the countdown shows at once)
       }),
       healthWindow_(healthHistory_,

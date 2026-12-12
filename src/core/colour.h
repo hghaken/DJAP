@@ -124,6 +124,9 @@ double toneErrorAt(const double err[kToneBands], double hz);
 // Where EQ point n reads that error with values v: a bell at its frequency, the bass shelf at 0.6 x its corner, the
 // treble shelf at 1.25 x (inside the shelf's plateau: bass 100 Hz reads 60 Hz, treble 8 kHz reads 10 kHz).
 double toneReadHz(const PresetValues& v, int n);
+// The auto tone's largest correction of point n with the Maximum max: treble and air half of it - the top of an old
+// recording is often its hiss. The one rule of the deck and DJAPCmd --tone.
+double toneAutoMax(int n, double max);
 
 // Long-term balance of a mono signal in the auto tone's bands: each band's mean power against the 1 kHz band, in dB
 // (silent stretches left out). For calibrating the reference and checking it (DJAPCmd --tone).

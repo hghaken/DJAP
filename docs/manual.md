@@ -370,7 +370,8 @@ With two decks, on Windows 11, a window that belongs to one deck has a title bar
 text: deck A blue, deck B red. That is the Sound window, the loudness and EQ windows and the spectrum window. Such a
 window opened again for the other deck takes that deck's colour, and the spectrum window changes colour with its
 A / B buttons. The main window, the analysis window (both decks), Setup, Health and About keep the normal title bar,
-and so does every window with one channel and on Windows 10.
+and so does every window with one channel and on Windows 10. When Setup switches between two decks and one channel,
+the open windows change at once.
 
 ### 4.1 The deck strip
 
@@ -1134,7 +1135,8 @@ tone's corrections of this moment. The spectrum window drags the same points.
 
 ![The Auto tone tab: four graphs](images/autotone.jpg)
 
-**The Auto tone tab** has no sliders: four graphs, the EQ points in use in the Tone tab's colours.
+**The Auto tone tab** has no sliders: four graphs, the EQ points in use in the Tone tab's colours. The points and
+corrections are those of the EQ the deck plays, also while the window shows another EQ from its list.
 
 - **Corrections, last 60 s** - a line per point in use, named under the lines: how much the auto tone lifts (up) or
   lowers (down) it. The **Maximum** is the two dashed lines (that of treble and air, half as far, dotted green): drag
@@ -1422,7 +1424,8 @@ the spectrum window, the Setup window and the right-click menu now.
   blue and deck 2 red, the colours of the first two decks in common DJ software. That is the DJ software's window
   around the plug-in and the plug-in's Sound, loudness, EQ, spectrum and analysis windows. The plug-in changes nothing
   else of the DJ software's window, and gives it its own colours back when the plug-in's window closes. A third or
-  fourth plug-in, Setup and About keep the normal title bar. Windows 10 keeps the normal title bars.
+  fourth plug-in leaves the DJ software's window as it is; its windows, Setup and About keep the normal title bar.
+  Windows 10 keeps the normal title bars.
 
 ### 9.4 Updates
 

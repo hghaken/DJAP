@@ -142,6 +142,7 @@ protected:
     virtual void renderStill(HDC dc, int w, int h) = 0;  // what does not move with the audio
     virtual void renderLayer(Gdiplus::Graphics& g, int w, int h) { (void)g, (void)w, (void)h; } // still, over moving
     virtual void paintLive(HDC dc) = 0;                  // what moves
+    virtual bool stillStale() const { return false; }    // the still picture is out of date: drawn again (each paint)
     virtual int lineAt(POINT pt) const { (void)pt; return -1; } // a line that is taken like its mark
     // The value a dragged mark gets at this point (before it is put in its range and on a slider position).
     virtual bool dragValue(int mark, POINT pt, double& value) const = 0;

@@ -186,6 +186,15 @@ double windowsVolume(double share);
 int paramPositions(int p);
 double paramValueAt(int p, int position); // rounded to the parameter's decimals, within its range
 int paramPositionOf(int p, double value); // the nearest position
+// A value as the windows name it: a word where it has one - the compressor make-up's -1 "auto", its side-chain
+// high-pass's 0 "off", the leveller's after silence -1 "hold", the EQ's count kToneMbRule "MB" -, a switch "on" /
+// "off", else the number with the parameter's decimals.
+std::string paramValueText(int p, double value);
+// The range as the windows name it: "auto, 0.0 .. 12.0", "MB, 4 .. 10", "on / off", "-12.0 .. 12.0".
+std::string paramRangeText(int p);
+// The number that stands for p's word ("auto": -1, "MB": kToneMbRule, ...); false when p has none. The settings file
+// writes the number.
+bool paramWordValue(int p, double& value);
 
 using PresetValues = std::array<double, kParamCount>;
 

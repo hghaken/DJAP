@@ -95,6 +95,19 @@ std::wstring AutoToneGraphs::valueText(int j) const {
     }
 }
 
+PresetValues AutoToneGraphs::played() const {
+    return source_ && deck_ >= 0 && deck_ < source_->decks() ? source_->values(deck_) : values_;
+}
+
+unsigned AutoToneGraphs::pointsOf(const PresetValues& v) {
+    unsigned bits = 0;
+    for (int n = 0; n < kTonePoints; ++n)
+        if (tonePointOn(v, n)) bits |= 1u << n;
+    return bits;
+}
+
+bool AutoToneGraphs::stillStale() const { return pointsOf(played()) != drawnPoints_; }
+
 void AutoToneGraphs::renderStill(HDC dc, int w, int h) {
     (void)w, (void)h;
     static const wchar_t* const kTitle[kPanels] = {L"Corrections, last 60 s", L"Amount", L"Time", L"Correction now"};
@@ -129,14 +142,15 @@ void AutoToneGraphs::renderStill(HDC dc, int w, int h) {
             all.push_back({static_cast<int>(item.left), y, legend_.name[j], kText, TA_LEFT});
             all.push_back({static_cast<int>(item.right) - px(2), y, valueText(j), kOrange, TA_RIGHT});
         }
-        // the names of the points in use in their colours, under the corrections (in more rows when they do not fit,
-        // the last one at the bottom)
+        // the names of the deck's points in use in their colours, under the corrections (in more rows when they do
+        // not fit, the last one at the bottom)
         {
             const int left = static_cast<int>(plot_[0].l) + px(2), right = static_cast<int>(plot_[0].r) - px(2);
             const size_t first = all.size();
             int x = left, row = 0;
+            drawnPoints_ = pointsOf(played());
             for (int n = 0; n < kTonePoints; ++n) {
-                if (!tonePointOn(values_, n)) continue;
+                if (!(drawnPoints_ & (1u << n))) continue;
                 const std::wstring name = lowerName(n);
                 const int nw = textWidth(name);
                 if (x > left && x + nw > right) {
@@ -272,12 +286,13 @@ void AutoToneGraphs::paintLive(HDC dc) {
     const DeckMeters* m = meters();
     const bool playing = live();
     const int th = textH_;
+    const PresetValues deck = played(); // the points, their frequencies and the fit: the deck's EQ
     // ---- 1. the corrections of the last 60 s ----
     const Plot& q = plot_[0];
     if (an) {
         const int saved = clip(dc, q);
         for (int n = 0; n < kTonePoints; ++n) {
-            if (!tonePointOn(values_, n)) continue;
+            if (!tonePointOn(deck, n)) continue;
             std::vector<POINT> line;
             for (int k = 0; k < DeckAnalysis::kHistory; ++k) {
                 const DeckAnalysis::Point& p = an->at(k);
@@ -300,7 +315,7 @@ void AutoToneGraphs::paintLive(HDC dc) {
         return;
     }
     // the correction alone (the fixed tone and the contour left out), by point
-    PresetValues v = values_;
+    PresetValues v = deck;
     for (const int p : kTonePointGain) v[static_cast<size_t>(p)] = 0.0;
     v[pLoudness] = 0.0;
     double autoDb[kTonePoints];
@@ -310,16 +325,16 @@ void AutoToneGraphs::paintLive(HDC dc) {
     {
         using namespace Gdiplus;
         const Plot& qa = plot_[1];
-        const ToneFit fit = toneFitOf(values_, kFs);
+        const ToneFit fit = toneFitOf(deck, kFs);
         Graphics g(dc);
         g.SetSmoothingMode(SmoothingModeAntiAlias);
         g.SetClip(RectF(static_cast<REAL>(qa.l - 1), static_cast<REAL>(qa.t - 1), static_cast<REAL>(qa.r - qa.l + 2),
                         static_cast<REAL>(qa.b - qa.t + 2)));
         const double r = px(40) / 10.0;
         for (int n = 0; n < kTonePoints; ++n) {
-            if (!tonePointOn(values_, n) || !(fit.a[n][n] > 0.1)) continue;
+            if (!tonePointOn(deck, n) || !(fit.a[n][n] > 0.1)) continue;
             SolidBrush dot(col(spectrum::nodeColour(n)));
-            const double got = colourCurveDb(v, autoDb, kFs, toneReadHz(values_, n)) / fit.a[n][n];
+            const double got = colourCurveDb(v, autoDb, kFs, toneReadHz(deck, n)) / fit.a[n][n];
             const double x = qa.X(m->autoToneWant[n]), y = qa.Y(got);
             g.FillEllipse(&dot, static_cast<REAL>(x - r), static_cast<REAL>(y - r), static_cast<REAL>(2 * r),
                           static_cast<REAL>(2 * r));

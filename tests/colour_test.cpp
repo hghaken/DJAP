@@ -442,9 +442,6 @@ double autoReadHz(const PresetValues& v, int n) {
     const double hz = v[static_cast<size_t>(kTonePointFreq[n])];
     return kTonePointGain[n] == pToneBass ? 0.6 * hz : kTonePointGain[n] == pToneTreble ? 1.25 * hz : hz;
 }
-double autoMaxOf(int n, double max) {
-    return kTonePointGain[n] == pToneTreble || kTonePointGain[n] == pToneAir ? 0.5 * max : max;
-}
 
 // Runs a processor with values v over x (not held; fast for the first 6 s, as a new song).
 void runAuto(ColourProcessor& p, const ColourConfig& c, const Buffer& x) {
@@ -459,6 +456,13 @@ void runAuto(ColourProcessor& p, const ColourConfig& c, const Buffer& x) {
 
 void autoToneEveryPoint() {
     std::printf("-- auto tone on every point in use\n");
+    // the largest correction of each point (colour.h toneAutoMax - the one rule of the deck and DJAPCmd --tone):
+    // the maximum, treble and air half of it (the top of an old recording is often its hiss)
+    for (int n = 0; n < kTonePoints; ++n) {
+        const bool half = kTonePointGain[n] == pToneTreble || kTonePointGain[n] == pToneAir;
+        CHECK(toneAutoMax(n, 6.0) == (half ? 3.0 : 6.0));
+    }
+    CHECK(toneAutoMax(8, 9.0) == 4.5 && toneAutoMax(9, 9.0) == 4.5 && toneAutoMax(0, 9.0) == 9.0); // treble, air, bass
     // the bands: 0.1.458's five keep their places and reference values; 1 kHz is the anchor
     const double oldHz[] = {60, 250, 1000, 3000, 10000}, oldRef[] = {5.9, 3.4, 0.0, -1.5, -5.2};
     CHECK(kToneBands == 10);
@@ -520,7 +524,7 @@ void autoToneEveryPoint() {
             std::printf(" %.0f Hz %+.1f (%+.1f)", hz, p.wantDb(n), want);
             CHECK_NEAR(p.wantDb(n), want, 0.3);
             // the gains themselves are fitted together (autoToneShared): here only their maximum
-            CHECK(std::fabs(p.correctionDb(n)) <= autoMaxOf(n, 9.0) + 1e-12);
+            CHECK(std::fabs(p.correctionDb(n)) <= toneAutoMax(n, 9.0) + 1e-12);
             before[n] = p.correctionDb(n);
         }
         std::printf("\n");
@@ -556,7 +560,7 @@ void autoToneEveryPoint() {
         runAuto(p, c, sig::sine(fs, 1000, -20, 10.0));
         for (int n = 0; n < kTonePoints; ++n) {
             CHECK(std::isfinite(p.wantDb(n)));
-            CHECK(std::fabs(p.correctionDb(n)) <= autoMaxOf(n, 9.0) + 1e-12);
+            CHECK(std::fabs(p.correctionDb(n)) <= toneAutoMax(n, 9.0) + 1e-12);
         }
         CHECK(p.finite());
     }
@@ -588,7 +592,7 @@ void autoToneShared() {
             for (int n = 0; n < kTonePoints; ++n) corr[n] = p.correctionDb(n);
             for (int n = 0; n < kTonePoints; ++n) {
                 if (!tonePointOn(v, n)) continue;
-                const double max = autoMaxOf(n, 6.0), w = std::max(-max, std::min(max, p.wantDb(n)));
+                const double max = toneAutoMax(n, 6.0), w = std::max(-max, std::min(max, p.wantDb(n)));
                 double alone[kTonePoints] = {};
                 alone[n] = w;
                 const double hz = autoReadHz(v, n), aim = colourCurveDb(v, alone, fs, hz),

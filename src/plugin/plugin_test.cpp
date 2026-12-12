@@ -23,6 +23,7 @@
 #include "public.sdk/source/vst/hosting/processdata.h"
 
 #include <windows.h>
+#include <dwmapi.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1023,10 +1024,13 @@ int main(int argc, char** argv) {
         HWND mainWnd = CreateWindowExW(WS_EX_NOACTIVATE, L"STATIC", L"host", WS_POPUP | WS_CAPTION, 40, 40, 900, 700,
                                        nullptr, nullptr, nullptr, nullptr);
         ShowWindow(mainWnd, SW_SHOWNOACTIVATE);
-        auto show = [mainWnd](Instance& i, int x, int y, bool ofMain = true) {
+        // hostCaption: a caption colour the host gives its frame itself (DWM), before the view comes
+        auto show = [mainWnd](Instance& i, int x, int y, bool ofMain = true, COLORREF hostCaption = CLR_INVALID) {
             Shown s;
             s.frame = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"frame", WS_POPUP | WS_CAPTION, x,
                                       y, 200, 150, ofMain ? mainWnd : nullptr, nullptr, nullptr, nullptr);
+            if (s.frame && hostCaption != CLR_INVALID)
+                DwmSetWindowAttribute(s.frame, 35 /* DWMWA_CAPTION_COLOR */, &hostCaption, sizeof hostCaption);
             s.view = owned(i.controller->createView(ViewType::kEditor));
             if (s.frame && s.view) s.view->attached(s.frame, kPlatformTypeHWND);
             ShowWindow(s.frame, SW_SHOWNOACTIVATE);
@@ -1077,23 +1081,29 @@ int main(int argc, char** argv) {
             GetWindowRect(w, &wr);
             TITLEBARINFO t{};
             t.cbSize = sizeof t;
-            GetTitleBarInfo(w, &t);
+            const bool bar = GetTitleBarInfo(w, &t) && t.rcTitleBar.right > t.rcTitleBar.left;
             HDC sdc = GetDC(nullptr), mdc = CreateCompatibleDC(sdc);
             HBITMAP b = CreateCompatibleBitmap(sdc, wr.right - wr.left, wr.bottom - wr.top);
             HGDIOBJ ob = SelectObject(mdc, b);
-            PrintWindow(w, mdc, PW_RENDERFULLCONTENT);
-            const COLORREF c = GetPixel(mdc, t.rcTitleBar.left - wr.left + (t.rcTitleBar.right - t.rcTitleBar.left) * 3 / 5,
-                                        (t.rcTitleBar.top + t.rcTitleBar.bottom) / 2 - wr.top);
+            // a read that fails is CLR_INVALID - never a colour (a check that it is not blue would pass it)
+            const bool drawn = b && bar && PrintWindow(w, mdc, PW_RENDERFULLCONTENT);
+            const COLORREF c =
+                drawn ? GetPixel(mdc, t.rcTitleBar.left - wr.left + (t.rcTitleBar.right - t.rcTitleBar.left) * 3 / 5,
+                                 (t.rcTitleBar.top + t.rcTitleBar.bottom) / 2 - wr.top)
+                      : CLR_INVALID;
             SelectObject(mdc, ob);
             DeleteObject(b);
             DeleteDC(mdc);
             ReleaseDC(nullptr, sdc);
             SetThreadDpiAwarenessContext(old);
-            std::printf("-- %s: title bar %u,%u,%u\n", what, static_cast<unsigned>(c & 0xFF),
-                        static_cast<unsigned>(c >> 8 & 0xFF), static_cast<unsigned>(c >> 16 & 0xFF));
+            if (c == CLR_INVALID) std::printf("-- %s: title bar not read\n", what);
+            else
+                std::printf("-- %s: title bar %u,%u,%u\n", what, static_cast<unsigned>(c & 0xFF),
+                            static_cast<unsigned>(c >> 8 & 0xFF), static_cast<unsigned>(c >> 16 & 0xFF));
             return c;
         };
         auto sameColour = [](COLORREF p, COLORREF q) {
+            if (p == CLR_INVALID || q == CLR_INVALID) return false;
             for (const int shift : {0, 8, 16})
                 if (std::abs(static_cast<int>(p >> shift & 0xFF) - static_cast<int>(q >> shift & 0xFF)) > 12) return false;
             return true;
@@ -1101,6 +1111,15 @@ int main(int argc, char** argv) {
         { // the main window's place, and the row's middle
             const RECT m = at(mainWnd);
             print("the host's main window", m);
+        }
+        COLORREF windowsOwn = CLR_INVALID; // a frame's caption as Windows draws it: no view was ever in it
+        {
+            HWND plain = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"frame", WS_POPUP | WS_CAPTION,
+                                         60, 60, 200, 150, mainWnd, nullptr, nullptr, nullptr);
+            ShowWindow(plain, SW_SHOWNOACTIVATE);
+            windowsOwn = caption(plain, "a frame without a view");
+            DestroyWindow(plain);
+            CHECK(windowsOwn != CLR_INVALID);
         }
         for (int round = 0; round < 2; ++round) { // the second time after both were moved: the middle again
             Instance a, b;
@@ -1126,12 +1145,32 @@ int main(int argc, char** argv) {
                 fa.view->removed();
                 fa.view = nullptr;
                 const COLORREF c = caption(fa.frame, "instance 1's frame without the view");
-                CHECK(!sameColour(c, kBlue) && !sameColour(c, kRed));
+                CHECK(sameColour(c, windowsOwn));
             }
             hide(fa);
             hide(fb);
             a.close();
             b.close();
+        }
+        {
+            // a third plug-in (deck 3 has no colour) leaves the host's frame as the host made it - here green -,
+            // while it is in it and after it left (client, 2026-12-12: "deck 1 blue, deck 2 red"; final review: a
+            // third one must not wipe a caption colour the host set itself)
+            const COLORREF kGreen = RGB(40, 160, 60);
+            Instance a, b, c;
+            CHECK(a.open(module, &host) && b.open(module, &host) && c.open(module, &host));
+            Shown fa = show(a, 100, 100), fb = show(b, 140, 140), fc = show(c, 180, 180, true, kGreen);
+            pump(300);
+            CHECK(sameColour(caption(fc.frame, "instance 3's frame (the host's green)"), kGreen));
+            fc.view->removed();
+            fc.view = nullptr;
+            CHECK(sameColour(caption(fc.frame, "instance 3's frame without the view"), kGreen));
+            hide(fa);
+            hide(fb);
+            hide(fc);
+            a.close();
+            b.close();
+            c.close();
         }
         std::string text;
         {
@@ -1159,28 +1198,42 @@ int main(int argc, char** argv) {
             CHECK(a.open(module, &host) && b.open(module, &host));
             Shown fa = show(a, 100, 100), fb = show(b, 140, 140);
             pump(300);
-            // the spectrum and the analysis window of instance 2 name its deck (client, 2026-10-30)
-            HWND view = FindWindowExW(fb.frame, nullptr, nullptr, nullptr);
-            HWND meter = view ? GetDlgItem(view, 20) : nullptr, graphs = view ? GetDlgItem(view, 6) : nullptr;
-            if (meter) SendMessageW(view, WM_COMMAND, MAKEWPARAM(20, 19), reinterpret_cast<LPARAM>(meter));
-            if (graphs) SendMessageW(view, WM_COMMAND, MAKEWPARAM(6, BN_CLICKED), reinterpret_cast<LPARAM>(graphs));
-            // the loudness and the EQ window: since 0.1.371 the Edit... button opens the Sound window (class
-            // APSoundWindow), whose two Edit... buttons (30, 31) open them
-            if (HWND button = view ? GetDlgItem(view, 4) : nullptr)
-                SendMessageW(view, WM_COMMAND, MAKEWPARAM(4, BN_CLICKED), reinterpret_cast<LPARAM>(button));
-            pump(300);
-            HWND sound = nullptr;
-            EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM l) -> BOOL {
-                wchar_t c[64] = {};
-                GetClassNameW(w, c, 64);
-                if (std::wcscmp(c, L"APSoundWindow") == 0) *reinterpret_cast<HWND*>(l) = w;
-                return TRUE;
-            }, reinterpret_cast<LPARAM>(&sound));
-            CHECK(sound != nullptr);
-            for (const int edit : {30, 31})
-                if (HWND button = sound ? GetDlgItem(sound, edit) : nullptr)
-                    SendMessageW(sound, WM_COMMAND, MAKEWPARAM(edit, BN_CLICKED), reinterpret_cast<LPARAM>(button));
-            pump(300);
+            // each instance's spectrum, analysis, Sound, loudness and EQ window: the first four name its deck
+            // (client, 2026-10-30), and every one has its deck's colour (client, 2026-12-12: "all windows of a deck")
+            auto openAll = [&pump](HWND frame) {
+                HWND view = FindWindowExW(frame, nullptr, nullptr, nullptr);
+                HWND meter = view ? GetDlgItem(view, 20) : nullptr, graphs = view ? GetDlgItem(view, 6) : nullptr;
+                if (meter) SendMessageW(view, WM_COMMAND, MAKEWPARAM(20, 19), reinterpret_cast<LPARAM>(meter));
+                if (graphs) SendMessageW(view, WM_COMMAND, MAKEWPARAM(6, BN_CLICKED), reinterpret_cast<LPARAM>(graphs));
+                // the loudness and the EQ window: since 0.1.371 the Edit... button opens the Sound window (class
+                // APSoundWindow), whose two Edit... buttons (30, 31) open them
+                struct Find {
+                    std::vector<HWND> before;
+                    HWND found = nullptr;
+                } f;
+                auto sounds = [](HWND w, LPARAM l) -> BOOL {
+                    wchar_t c[64] = {};
+                    GetClassNameW(w, c, 64);
+                    Find& x = *reinterpret_cast<Find*>(l);
+                    if (std::wcscmp(c, L"APSoundWindow") == 0 &&
+                        std::find(x.before.begin(), x.before.end(), w) == x.before.end())
+                        x.found = w;
+                    return TRUE;
+                };
+                EnumThreadWindows(GetCurrentThreadId(), sounds, reinterpret_cast<LPARAM>(&f));
+                if (f.found) f.before.push_back(f.found), f.found = nullptr; // another instance's
+                if (HWND button = view ? GetDlgItem(view, 4) : nullptr)
+                    SendMessageW(view, WM_COMMAND, MAKEWPARAM(4, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+                pump(300);
+                EnumThreadWindows(GetCurrentThreadId(), sounds, reinterpret_cast<LPARAM>(&f));
+                for (const int edit : {30, 31})
+                    if (HWND button = f.found ? GetDlgItem(f.found, edit) : nullptr)
+                        SendMessageW(f.found, WM_COMMAND, MAKEWPARAM(edit, BN_CLICKED), reinterpret_cast<LPARAM>(button));
+                pump(300);
+                return f.found;
+            };
+            HWND soundA = openAll(fa.frame), soundB = openAll(fb.frame);
+            CHECK(soundA != nullptr && soundB != nullptr && soundA != soundB);
             std::vector<std::pair<HWND, std::wstring>> titles;
             EnumThreadWindows(GetCurrentThreadId(), [](HWND w, LPARAM l) -> BOOL {
                 wchar_t t[256] = {};
@@ -1188,24 +1241,23 @@ int main(int argc, char** argv) {
                 reinterpret_cast<std::vector<std::pair<HWND, std::wstring>>*>(l)->emplace_back(w, t);
                 return TRUE;
             }, reinterpret_cast<LPARAM>(&titles));
-            bool spectrum = false, analysis = false, loudness = false, colourWnd = false;
+            static const wchar_t* const kNamed[] = {L"Spectrum: DJAP Deck ", L"Analysis: DJAP Deck ",
+                                                    L"Settings Loudness: DJAP Deck ", L"Settings EQ: DJAP Deck "};
+            int found[2] = {};
             for (const auto& [w, t] : titles) {
-                const bool deck2 = t == L"Spectrum: DJAP Deck 2" || t == L"Analysis: DJAP Deck 2" ||
-                                   t == L"Settings Loudness: DJAP Deck 2" || t == L"Settings EQ: DJAP Deck 2";
-                if (t == L"Spectrum: DJAP Deck 2") spectrum = true;
-                if (t == L"Analysis: DJAP Deck 2") analysis = true;
-                if (t == L"Settings Loudness: DJAP Deck 2") loudness = true;
-                if (t == L"Settings EQ: DJAP Deck 2") colourWnd = true;
                 if (t.find(L"DJAP Deck") != std::wstring::npos) std::printf("-- title: %ls\n", t.c_str());
-                // every window of deck 2 in its red (client, 2026-12-12: "all windows of a deck")
-                if (deck2) {
-                    std::string what; // (ASCII titles)
-                    for (const wchar_t ch : t) what += static_cast<char>(ch);
-                    CHECK(sameColour(caption(w, what.c_str()), kRed));
-                }
+                for (const wchar_t* named : kNamed)
+                    for (int d = 0; d < 2; ++d)
+                        if (t == named + std::to_wstring(d + 1)) {
+                            ++found[d];
+                            std::string what; // (ASCII titles)
+                            for (const wchar_t ch : t) what += static_cast<char>(ch);
+                            CHECK(sameColour(caption(w, what.c_str()), d == 0 ? kBlue : kRed));
+                        }
             }
-            CHECK(spectrum && analysis && loudness && colourWnd);
-            if (sound) CHECK(sameColour(caption(sound, "Sound window of instance 2"), kRed));
+            CHECK(found[0] == 4 && found[1] == 4);
+            if (soundA) CHECK(sameColour(caption(soundA, "Sound window of instance 1"), kBlue));
+            if (soundB) CHECK(sameColour(caption(soundB, "Sound window of instance 2"), kRed));
             hide(fa);
             hide(fb);
             a.close();

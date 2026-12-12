@@ -75,6 +75,7 @@ private:
     // the DJ program's own window around this one (null: none of its own - the host's main window, which is never
     // moved); the size it was placed with, and for how many more ticks a new size (another screen's scale) places it again
     HWND frame_ = nullptr;
+    bool coloured_ = false; // frame_'s caption in this deck's colour (setDeckColour): Windows' own back in teardown
     bool frameChecked_ = false;
     SIZE placedSize_{};
     int settle_ = 0;

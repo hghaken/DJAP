@@ -41,6 +41,22 @@ std::string compact(double v) {
     return s == "-0" ? "0" : s;
 }
 
+// A value in a parameter's comment: its word with the number that stands for it ("MB (3)", "auto (-1)"), else the
+// number; and the range the same way ("MB (3), 4 .. 10") - the windows' names (params.h paramValueText /
+// paramRangeText), and what to write by hand.
+std::string commentValue(int p, double v) {
+    double word = 0.0;
+    if (paramWordValue(p, word) && paramValueText(p, v) == paramValueText(p, word))
+        return paramValueText(p, word) + " (" + compact(word) + ")";
+    return paramValueText(p, v);
+}
+std::string commentRange(int p) {
+    std::string r = paramRangeText(p);
+    double word = 0.0;
+    if (paramWordValue(p, word)) r.insert(r.find(','), " (" + compact(word) + ")");
+    return r;
+}
+
 // A number as written by hand too: "1,5" (a Dutch decimal comma) is 1.5; "nan" and "inf" are refused
 // (a "nan" look-ahead became 0 and switched the true-peak limiting off). Text after the number ("-14 LUFS") is ignored.
 bool parseDouble(const std::string& s, double& out) {
@@ -629,11 +645,10 @@ std::string Settings::toText() const {
             }
             o << "; " << info.stage << " - " << info.name << ": " << info.help;
             if (info.isSwitch)
-                o << " (1 = on, 0 = off";
+                o << " (1 = on, 0 = off, reset value " << number(resetValueOf(p.name, i), info.decimals) << ")\n";
             else
-                o << " (" << info.unit << (info.unit[0] ? ", " : "") << number(info.min, info.decimals) << ".."
-                  << number(info.max, info.decimals);
-            o << ", reset value " << number(resetValueOf(p.name, i), info.decimals) << ")\n";
+                o << " (" << info.unit << (info.unit[0] ? ", " : "") << commentRange(i) << ", reset value "
+                  << commentValue(i, resetValueOf(p.name, i)) << ")\n";
             o << info.key << "=" << compact(v) << "\n";
             if (shipped < 0 && std::fabs(p.saved[static_cast<size_t>(i)] - v) > 1e-9)
                 o << info.key << kSavedSuffix << "=" << compact(p.saved[static_cast<size_t>(i)]) << "\n";
@@ -650,8 +665,8 @@ std::string Settings::toText() const {
             const double v = p.values[static_cast<size_t>(i)];
             if (shipped && std::fabs(v - base[static_cast<size_t>(i)]) < 1e-9) continue;
             o << "; " << info.stage << " - " << info.name << ": " << info.help << " (" << info.unit
-              << (info.unit[0] ? ", " : "") << number(info.min, info.decimals) << ".." << number(info.max, info.decimals)
-              << ", reset value " << number(resetValueOf(p.name, i), info.decimals) << ")\n";
+              << (info.unit[0] ? ", " : "") << commentRange(i) << ", reset value "
+              << commentValue(i, resetValueOf(p.name, i)) << ")\n";
             o << info.key << "=" << compact(v) << "\n";
             if (!shipped && std::fabs(p.saved[static_cast<size_t>(i)] - v) > 1e-9)
                 o << info.key << kSavedSuffix << "=" << compact(p.saved[static_cast<size_t>(i)]) << "\n";

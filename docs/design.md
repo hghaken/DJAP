@@ -295,7 +295,11 @@ body, upper-mid and air (`toneSectionOf`: points 0..9 -> sections 0, 6, 1, 9, 7,
 Tone tab sets the count with - and + behind its title ("Bands MB (6)", the mouse wheel too, a reset icon); the
 plug-in names it "MB" at its lowest value. Snap to bands is unchanged - it couples by frequency, so with two counts
 some splits have no point and some points no split. Phase 2 (the same week): the auto tone corrects every point in
-use (**Auto tone** below).
+use (**Auto tone** below). The value MB in words, one rule for the windows and the settings file
+(`paramValueText` / `paramRangeText` in params.h, with "auto", "off" and "hold"): the range "MB, 4 .. 10", the reset
+value "MB"; the settings file's comment gives the number with it ("MB (3), 4 .. 10, reset value MB (3)"). An EQ's
+description names only the points its fixed count has in use (a silent point is not named; with MB the deck's count
+decides, so every set point is named).
 
 **Filters.** Every section is a trapezoidal state-variable filter (Simper) designed at the control rate (16 samples)
 and ramped linearly per sample from the old to the new coefficients, so a moving gain or frequency does not zipper
@@ -812,17 +816,22 @@ screenshot - with white text (5.9 : 1 and 6.6 : 1; black would give 3.5 and 3.2)
 build 22000 the call fails and the title bar stays). Drawing the title bar ourselves (WM_NCPAINT, a custom frame) was
 not chosen: the caption buttons, snap layouts and scales redone, and impossible for the host's frame. Program: the
 Sound, loudness, EQ and spectrum windows by the deck they show (one window serves both decks: set at every `show`,
-the spectrum window with its title), only with two decks; the main window, the analysis window (both decks' rows),
+the spectrum window with its title, and at every `refresh` - Setup can change the deck count while they are open),
+only with two decks; the main window, the analysis window (both decks' rows),
 Setup, Health, About and the name prompt keep Windows' colours. Plug-in: its number - 1 (`PluginView::titleDeck`, the
 same number as its seat): the host's frame around it (in `followFrame`, once it is the plug-in's own; only its DWM
-colours change, and Windows' own come back in `teardown` when the view leaves it) and its Sound, loudness, EQ,
-spectrum and analysis windows (`setTitleDeck`, `SpectrumSource::titleDeck`, `AnalysisSource::titleDeck`); a third
-or fourth plug-in, Setup and About: Windows' colours. Tests: `theme_test` (the colours, the contrast, Windows taking
-them); `plugin_test --frames` reads the frames' and instance 2's windows' title bars as they draw themselves
+colours change, and Windows' own come back in `teardown` when the view leaves it - only a frame it coloured,
+`coloured_`) and its Sound, loudness, EQ, spectrum and analysis windows (`setTitleDeck`, `SpectrumSource::titleDeck`,
+`AnalysisSource::titleDeck`); a third or fourth plug-in leaves the host's frame as it is (a colour the host set
+stays), and its windows, Setup and About have Windows' colours (`theme::deckCaption` / `deckCaptionText`: decks
+other than 0 and 1 get `kWindowsColour`). Tests: `theme_test` (the colours, the contrast, the rule for other decks,
+Windows taking them); `plugin_test --frames` reads the frames' and both instances' windows' title bars as they draw
+themselves
 (`PrintWindow` with `PW_RENDERFULLCONTENT`, in the window's own DPI awareness - read from the screen, another window
-sometimes lay over the point) - blue, red, and Windows' own after the view left its frame; the program's windows
-were read from the screen by a GUI test (deck A / B, the spectrum's A again, one channel, the main and analysis
-windows).
+sometimes lay over the point; a read that fails is no colour) - blue, red, and after the view left its frame the
+colours of a frame that never had a view; a third instance in a frame the host coloured green leaves it green; the
+program's windows were read from the screen by GUI tests (deck A / B, the spectrum's A again, one channel, the main
+and analysis windows; Setup's deck count changed while the Sound and loudness windows are open).
 
 Icon (client, 2026-10-25: a nice icon in the style of the client's own player): a dark brushed-metal tile with rounded corners, a
 round dark dial with a light ring and on it a compressor curve - the input in amber going straight up, the output in
@@ -1150,7 +1159,11 @@ audio and the timer like the loudness window, in the program and in the plug-in.
   air; a dot's height is the summed correction at the point's read frequency per dB of the point's own response there,
   so the shared points lie on the slope) (`MeterRecord::autoToneWant`: the reference minus the song's balance,
   `ColourProcessor::wantDb`); the time
-  as a one-pole step response (63 % at the time); the correction now as an EQ curve.
+  as a one-pole step response (63 % at the time); the correction now as an EQ curve. The points, their read
+  frequencies and the fit are those of the EQ the deck plays (`AutoToneGraphs::played`, `AnalysisSource::values`):
+  the window's list can show another EQ, and the corrections are the deck's; the names under the lines are drawn
+  again when the deck's points in use change (`GraphStrip::stillStale`). The half maximum of treble and air is one
+  rule, `toneAutoMax` in colour.h, for the deck and `DJAPCmd --tone`.
 Nothing in the audio path changed: the new record fields only read state the stages already keep (the deck stays
 bit-exact, `deck_test`).
 Every upright time or frequency line is taken anywhere along it, like its mark, with the left-right cursor (client,

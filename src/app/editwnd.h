@@ -142,6 +142,7 @@ private:
     std::string current_;
     int deck_ = 0;
     std::optional<int> titleDeck_; // setTitleDeck
+    void colourTitle();            // the title bar in the deck's colour
     int shownBands_ = -1; // the band count the graphs were given (deckBands)
     std::wstring deckA_ = L"deck A";
     std::wstring windowTitle_; // empty: "Loudness: <preset>" / "Colour: <colour>"

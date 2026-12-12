@@ -24,12 +24,6 @@ SvfCoeffs::Mode modeOf(int s) {
 constexpr int kSectionOfPoint[kTonePoints] = {0, 6, 1, 9, 7, 10, 2, 8, 3, 11};
 constexpr int kPointOfSection[ColourConfig::kSections] = {0, 2, 6, 8, -1, -1, 1, 4, 7, 3, 5, 9};
 
-// The auto tone's largest correction of point n: treble and air half of it - the top of an old recording is often
-// its hiss.
-double autoMaxOf(int n, double max) {
-    return kTonePointGain[n] == pToneTreble || kTonePointGain[n] == pToneAir ? 0.5 * max : max;
-}
-
 // Section s's fixed gain and frequency from the values: a tone point's (0 dB while out of use), or the loudness
 // contour's. The one rule of the processing (makeColourConfig) and the curves (colourSectionDb).
 void sectionTarget(const PresetValues& v, int s, double& gain, double& hz) {
@@ -173,7 +167,7 @@ void ColourProcessor::control(const ColourConfig& c, bool hold, bool learn) {
             double w[kTonePoints] = {}, max[kTonePoints] = {};
             for (int n = 0; n < kTonePoints; ++n) {
                 if (!(c.autoHz[n] > 0.0)) continue;
-                max[n] = autoMaxOf(n, c.autoMax);
+                max[n] = toneAutoMax(n, c.autoMax);
                 want_[n] = toneErrorAt(err, c.autoHz[n]);
                 w[n] = clampd(want_[n] * c.autoAmount, -max[n], max[n]);
             }
@@ -295,6 +289,10 @@ double toneErrorAt(const double err[kToneBands], double hz) {
     while (hz > kToneBandHz[b + 1]) ++b;
     const double t = std::log(hz / kToneBandHz[b]) / std::log(kToneBandHz[b + 1] / kToneBandHz[b]);
     return err[b] + t * (err[b + 1] - err[b]);
+}
+
+double toneAutoMax(int n, double max) {
+    return kTonePointGain[n] == pToneTreble || kTonePointGain[n] == pToneAir ? 0.5 * max : max;
 }
 
 double toneReadHz(const PresetValues& v, int n) {

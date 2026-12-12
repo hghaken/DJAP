@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 
 namespace ap {
 
@@ -610,6 +611,51 @@ Scale scaleOf(int p) {
 } // namespace
 
 int paramPositions(int p) { return scaleOf(p).positions; }
+
+namespace {
+// p's word and its lowest number besides it (the make-up's numbers start at 0, the EQ's count at 4)
+const char* wordOf(int p, double& lowest) {
+    switch (p) {
+    case pCompMakeup: lowest = 0.0; return "auto";
+    case pCompSideHpf: lowest = 40.0; return "off";
+    case pLevSilence: lowest = 0.0; return "hold";
+    case pToneBands: lowest = kToneMbRule + 1.0; return "MB";
+    default: return nullptr;
+    }
+}
+std::string fixed(double v, int decimals) {
+    char b[48];
+    std::snprintf(b, sizeof b, "%.*f", decimals, v);
+    return b;
+}
+} // namespace
+
+bool paramWordValue(int p, double& value) {
+    double lowest = 0.0;
+    if (!wordOf(p, lowest)) return false;
+    value = p == pCompSideHpf ? 0.0 : p == pToneBands ? kToneMbRule : -1.0;
+    return true;
+}
+
+std::string paramValueText(int p, double v) {
+    const ParamInfo& in = paramInfo(p);
+    if (in.isSwitch) return v >= 0.5 ? "on" : "off";
+    double lowest = 0.0;
+    if (const char* word = wordOf(p, lowest)) {
+        const bool isWord = p == pCompSideHpf ? v <= 0.0 : p == pToneBands ? v < kToneMbRule + 0.5 : v < 0.0;
+        if (isWord) return word;
+    }
+    return fixed(v, in.decimals);
+}
+
+std::string paramRangeText(int p) {
+    const ParamInfo& in = paramInfo(p);
+    if (in.isSwitch) return "on / off";
+    double lowest = in.min;
+    const char* word = wordOf(p, lowest);
+    const std::string numbers = fixed(lowest, in.decimals) + " .. " + fixed(in.max, in.decimals);
+    return word ? std::string(word) + ", " + numbers : numbers;
+}
 
 double paramValueAt(int p, int pos) {
     const ParamInfo& in = paramInfo(p);

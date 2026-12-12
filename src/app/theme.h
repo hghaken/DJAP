@@ -74,6 +74,11 @@ void greyOut(HDC dc, const RECT& r);
 // fails and the title bar stays as it is. Nothing else of the window changes - it may be the host's frame.
 constexpr COLORREF kDeckCaption[2] = {RGB(21, 108, 137), RGB(172, 47, 55)};
 constexpr COLORREF kDeckCaptionText = RGB(255, 255, 255);
+constexpr COLORREF kWindowsColour = 0xFFFFFFFF; // DWMWA_COLOR_DEFAULT: Windows' own colour
+// What setDeckColour gives deck `deck`: the caption (also the border) and the title text.
+constexpr bool hasDeckColour(int deck) { return deck == 0 || deck == 1; }
+constexpr COLORREF deckCaption(int deck) { return hasDeckColour(deck) ? kDeckCaption[deck] : kWindowsColour; }
+constexpr COLORREF deckCaptionText(int deck) { return hasDeckColour(deck) ? kDeckCaptionText : kWindowsColour; }
 bool setDeckColour(HWND top, int deck);
 
 } // namespace ap::theme

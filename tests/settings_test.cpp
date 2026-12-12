@@ -1305,6 +1305,27 @@ void toneBands() {
     CHECK(s.saveAs("Nine", v, err, C));
     const std::string text = s.toText();
     CHECK(text.find("ToneBands=9") != std::string::npos);
+    // the value "MB" in words, in the windows (params.h paramValueText / paramRangeText) and in the file's comment,
+    // which also says the number that stands for it (review of 0.1.473: the texts said "3 .. 10", reset value 3)
+    CHECK(paramValueText(pToneBands, kToneMbRule) == "MB" && paramValueText(pToneBands, 7) == "7");
+    CHECK(paramRangeText(pToneBands) == "MB, 4 .. 10");
+    CHECK(text.find("(MB (3), 4 .. 10, reset value 9)\nToneBands=9") != std::string::npos);
+    {
+        Settings mb;
+        CHECK(mb.saveAs("By MB", shippedColourValues(shippedColourIndex("Warm")), err, C)); // ToneBands: MB
+        CHECK(mb.toText().find("(MB (3), 4 .. 10, reset value MB (3))\nToneBands=3") != std::string::npos);
+    }
+    // the other values in words, as the loudness window has always named them
+    CHECK(paramValueText(pCompMakeup, -1) == "auto" && paramValueText(pCompMakeup, 2.5) == "2.5");
+    CHECK(paramRangeText(pCompMakeup) == "auto, 0.0 .. 12.0");
+    CHECK(paramValueText(pCompSideHpf, 0) == "off" && paramRangeText(pCompSideHpf) == "off, 40 .. 200");
+    CHECK(paramValueText(pLevSilence, -1) == "hold" && paramRangeText(pLevSilence) == "hold, 0.0 .. 15.0");
+    CHECK(paramValueText(pCompOn, 1) == "on" && paramRangeText(pCompOn) == "on / off");
+    CHECK(paramRangeText(pToneBass) == "-12.0 .. 12.0");
+    double word = 0;
+    CHECK(paramWordValue(pToneBands, word) && word == kToneMbRule);
+    CHECK(paramWordValue(pCompMakeup, word) && word == -1);
+    CHECK(!paramWordValue(pToneBass, word));
     Settings back;
     back.fromText(text);
     const Preset* p = back.find("Nine", C);

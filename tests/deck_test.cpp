@@ -1111,6 +1111,18 @@ void clicks() {
                            b6.second);
         std::printf("   EQ body point +6 dB, 10 points -> 4 -> 10 (600 Hz): %.2f\n", ratio);
         CHECK(ratio < 1.5);
+        // the auto tone's correction of a point that leaves use glides out with it (review of 0.1.473: no click test
+        // with the auto tone on while a point leaves use): the body flat, the auto tone at 100 % - a 600 Hz tone is
+        // far from the reference there, so the body carries a correction of several dB when it leaves at 3 s
+        PresetValues autoTen = base;
+        autoTen[pToneBands] = 10;
+        autoTen[pAutoAmount] = 100;
+        PresetValues autoFewer = autoTen;
+        autoFewer[pToneBands] = 4;
+        ratio = clickRatio(autoTen, ctl, {{frames(3.0), autoFewer, ctl}, {frames(3.3), autoTen, ctl}}, 3.0, 4.0,
+                           b6.first, b6.second);
+        std::printf("   auto tone 100 %%, body point's correction, 10 points -> 4 -> 10 (600 Hz): %.2f\n", ratio);
+        CHECK(ratio < 1.5);
     }
 
     // look-ahead 1.5 -> 0 -> 5 ms: fade out 5 ms, refill, fade in 5 ms (a short gap, no click)

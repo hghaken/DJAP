@@ -72,6 +72,7 @@ private:
     std::string current_; // the sound shown (empty: the deck has none)
     int deck_ = 0;
     std::optional<int> titleDeck_; // setTitleDeck
+    void colourTitle();            // the title bar in the deck's colour
     std::wstring deckA_ = L"deck A";
     bool filling_ = false;
     RECT line_ = {}; // the line between the sound and its parts, painted by the window

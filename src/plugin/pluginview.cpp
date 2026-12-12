@@ -278,7 +278,10 @@ void PluginView::teardown() {
         g_frames.erase(std::remove_if(g_frames.begin(), g_frames.end(),
                                       [this](const std::pair<HWND, int>& f) { return f.first == frame_; }),
                        g_frames.end());
-        if (frame_ && IsWindow(frame_)) theme::setDeckColour(frame_, -1); // the host's frame: its own colours back
+        // the host's frame: its own colours back - only where this view gave it a deck's (a third plug-in never
+        // touched it: a colour the host set itself stays)
+        if (coloured_ && frame_ && IsWindow(frame_)) theme::setDeckColour(frame_, -1);
+        coloured_ = false;
         frame_ = nullptr;
         settle_ = 0;
         frameChecked_ = false;
@@ -647,8 +650,9 @@ void PluginView::followFrame() {
     if (!own) return;
     frame_ = root;
     // its title bar in the deck's colour - the only thing of the host's window that changes besides its place (the
-    // DWM colours; Windows' own back when this view leaves it, teardown)
-    theme::setDeckColour(frame_, titleDeck());
+    // DWM colours; Windows' own back when this view leaves it, teardown). A deck without a colour (a third plug-in)
+    // leaves the host's frame alone.
+    if (theme::hasDeckColour(titleDeck())) coloured_ = theme::setDeckColour(frame_, titleDeck());
     placeFrame();
     g_frames.emplace_back(frame_, plugin_ ? plugin_->slot() : 0);
     settle_ = 20; // 50 ms ticks

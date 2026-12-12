@@ -27,31 +27,10 @@ enum Id { idPreset = 10, idSaveAs, idRename, idDelete, idResetPreset, idTabs, id
 // the controls of row r have the ids idRow0 + kRowIds * r + part
 enum RowPart { rpSlider, rpCheck, rpValue, rpReset, kRowIds };
 
-std::string number(double v, int decimals) {
-    char b[32];
-    std::snprintf(b, sizeof b, "%.*f", decimals, v);
-    return b;
-}
-
-// The text a value is shown (and typed) as.
-std::string valueText(int p, double v) {
-    const ParamInfo& in = paramInfo(p);
-    if (in.isSwitch) return v >= 0.5 ? "on" : "off";
-    if (p == pCompMakeup && v < 0) return "auto";
-    if (p == pCompSideHpf && v <= 0) return "off";
-    if (p == pLevSilence && v < 0) return "hold";
-    return number(v, in.decimals);
-}
-
-std::string rangeText(int p) {
-    const ParamInfo& in = paramInfo(p);
-    if (in.isSwitch) return "on / off";
-    std::string r = number(in.min, in.decimals) + " .. " + number(in.max, in.decimals);
-    if (p == pCompMakeup) r = "auto, 0 .. " + number(in.max, in.decimals);
-    if (p == pCompSideHpf) r = "off, 40 .. " + number(in.max, in.decimals);
-    if (p == pLevSilence) r = "hold, 0 .. " + number(in.max, in.decimals);
-    return r;
-}
+// The text a value is shown (and typed) as, and a parameter's range: params.h - the one rule of the windows and the
+// settings file's comments ("auto", "off", "hold", "MB").
+std::string valueText(int p, double v) { return paramValueText(p, v); }
+std::string rangeText(int p) { return paramRangeText(p); }
 
 // Typed text -> value: a comma counts as the decimal sign; words for switches and the special values.
 bool parseValue(int p, std::wstring t, double& out) {
@@ -302,10 +281,11 @@ std::wstring describe(const Preset& p, PresetKind kind) {
                                                           L"mid ",      L"upper-mid ", L"presence ", L"high ",
                                                           L"treble ",   L"air "};
         wchar_t b[64];
-        if (v[pToneBands] >= kToneMbRule + 0.5) swprintf(b, 64, L"%d bands", tonePointCount(v)), add(b);
+        const bool fixed = v[pToneBands] >= kToneMbRule + 0.5; // else the deck's MB Compressor gives the count
+        if (fixed) swprintf(b, 64, L"%d bands", tonePointCount(v)), add(b);
         for (int n = 0; n < kTonePoints; ++n) {
             const double db = v[static_cast<size_t>(kTonePointGain[n])];
-            if (db != 0.0) add(kTone[n] + signedDb(db));
+            if (db != 0.0 && (!fixed || tonePointOn(v, n))) add(kTone[n] + signedDb(db)); // a silent point: not named
         }
         if (v[pAutoAmount] > 0) swprintf(b, 64, L"auto tone %.0f %%", v[pAutoAmount]), add(b);
         if (v[pSubAmount] > 0) swprintf(b, 64, L"sub bass %.0f %%", v[pSubAmount]), add(b);
@@ -467,8 +447,7 @@ void EditWindow::show(HWND owner, const std::string& preset, int deck, const std
         SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
         placement::remember(hwnd_, colour() ? "Colour" : "Loudness", owner);
     }
-    // the title bar in the deck's colour - each time: one window serves both decks of the program
-    theme::setDeckColour(hwnd_, titleDeck_ ? *titleDeck_ : settings_.decks == 2 ? deck_ : -1);
+    colourTitle(); // each time: one window serves both decks of the program
     select(preset);
     if (!tab.empty() && std::find(tabStages_.begin(), tabStages_.end(), tab) != tabStages_.end()) selectTab(tab);
     ShowWindow(hwnd_, placement::showCommand(hwnd_));
@@ -501,6 +480,14 @@ void EditWindow::refresh() {
     showRows();
     updateRows();
     updateButtons();
+    colourTitle();
+}
+
+// The title bar in the colour of the deck shown (client, 2026-12-12: "all windows of a deck"): the plug-in's fixed deck
+// (setTitleDeck), else in the program the deck shown with two decks, none with one channel - at each show, and at each
+// refresh: the deck count can change in Setup while the window is open.
+void EditWindow::colourTitle() {
+    theme::setDeckColour(hwnd_, titleDeck_ ? *titleDeck_ : settings_.decks == 2 ? deck_ : -1);
 }
 
 LRESULT CALLBACK EditWindow::proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {

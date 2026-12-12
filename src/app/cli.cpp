@@ -210,7 +210,7 @@ int tone(const std::vector<fs::path>& files) {
         // the fit has settled
         double want[kTonePoints], max[kTonePoints], gain[kTonePoints];
         for (int k = 0; k < kTonePoints; ++k) {
-            max[k] = kTonePointGain[k] == pToneTreble || kTonePointGain[k] == pToneAir ? 3.0 : 6.0;
+            max[k] = toneAutoMax(k, 6.0);
             want[k] = gain[k] = clampd(toneErrorAt(miss, toneReadHz(points, k)), -max[k], max[k]);
         }
         const ToneFit fit = toneFitOf(points, w.sampleRate);

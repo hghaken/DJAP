@@ -50,6 +50,16 @@ int main() {
         std::printf("-- white on %06lX: %.2f : 1\n", static_cast<unsigned long>(c), k);
         CHECK(k >= 4.5);
     }
+    // what each deck gets (Windows does not tell a caption colour back: the rule is checked here, its effect on the
+    // screen by plugin_test --frames): deck 0 and 1 their colours with white text, any other deck - a third plug-in,
+    // no deck - Windows' own (DWMWA_COLOR_DEFAULT) for both
+    CHECK(theme::deckCaption(0) == theme::kDeckCaption[0] && theme::deckCaptionText(0) == theme::kDeckCaptionText);
+    CHECK(theme::deckCaption(1) == theme::kDeckCaption[1] && theme::deckCaptionText(1) == theme::kDeckCaptionText);
+    for (const int other : {2, 3, -1}) {
+        CHECK(theme::deckCaption(other) == theme::kWindowsColour);
+        CHECK(theme::deckCaptionText(other) == theme::kWindowsColour);
+    }
+    CHECK(theme::kWindowsColour == 0xFFFFFFFF);
 
     // Windows takes the colours (Windows 11, build 22000 and later; before it the call fails and changes nothing)
     WNDCLASSW wc{};

@@ -59,7 +59,7 @@ add_executable(plugin_test
     ${VST3SDK}/public.sdk/source/vst/hosting/module_win32.cpp
     ${VST3SDK}/public.sdk/source/common/memorystream.cpp)
 target_include_directories(plugin_test PRIVATE ${CMAKE_SOURCE_DIR}/tests)
-target_link_libraries(plugin_test PRIVATE sdk_hosting apcore)
+target_link_libraries(plugin_test PRIVATE sdk_hosting apcore dwmapi)
 target_compile_definitions(plugin_test PRIVATE ${AP_DEFINES})
 target_compile_options(plugin_test PRIVATE ${AP_OPTIONS} /W4 /WX /fp:precise /EHsc)
 set_target_properties(plugin_test PROPERTIES RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}")
