@@ -37,10 +37,11 @@ const ParamInfo kInfo[kParamCount] = {
     {"LevellerQuietWait", "Leveller", "Quiet wait", "s", 0.5, 10, 1, 0.5, 1, false,
      "How long a steady quiet part (more than Hold below under the target: a soft intro) waits before it is "
      "levelled; short = a soft intro comes up sooner, long = fades and breakdowns are surer to be left alone"},
-    {"LevellerSilence", "Leveller", "After silence", "dB", -1, 15, 12, 0.5, 1, false,
+    {"LevellerSilence", "Leveller", "After silence", "dB", -1, 15, -1, 0.5, 1, false,
      "The gain the leveller goes to after 2 s of silence (a stopped deck), so the next song starts there (at most "
      "Range); high = a soft intro is on level at once and a loud start comes down at the Attack speed, low = a gentler "
-     "start; hold = the gain stays where the last song left it"},
+     "start; hold (the default) = the gain stays where the last song left it, so a new song starts as calmly as the "
+     "last one ended"},
     {"LevellerWindow", "Leveller", "Window", "dB", 0, 3, 1.0, 0.5, 1, false,
      "The gain rests - it only drifts, at a tenth of Speed - while the music's 3 s level stays within this many dB of "
      "the target, and moves at Speed again, all the way to the target, when the level leaves that window; 0 = the gain "

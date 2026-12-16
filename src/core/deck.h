@@ -112,7 +112,7 @@ struct DeckConfig {
     double aim = -14.0, levRange = 12.0, levStep = 0.0, levFastStep = 0.0, levFastUpStep = 0.0, holdLufs = -24.0,
            catchStep = 0.0, quietWait = 3.0;
     bool levSilenceHold = false; // After silence "hold": the gain stays in a long silence
-    double levSilenceDb = 12.0;  // ... else the gain it goes to (at most the range)
+    double levSilenceDb = 12.0;  // ... else the gain it goes to (at most the range); "hold" is the preset default
     double levWindow = 0.0;      // the gain rests while it is within this many dB of what the 3 s level needs
     double aBase = 0.0, aBaseFast = 0.0; // the chain's usual gain (chainBase_): 10 s, and 1 s while it is new
     double levDetMax = 1e30; // the most power one control block may add to the leveller detector
@@ -252,8 +252,9 @@ public:
     // inputMuted: the deck's input is silent because its source is muted (Windows' mute, or its volume at 0, on the
     // cable the deck reads) - not because the music stopped. While it is, and kVolumeHoldS after it, the deck's
     // detectors and gain stages stay as they are: the silence is no pause and no stopped deck (after 2 s the leveller
-    // went to After silence, +12 dB, and the music came back that much too loud for its first second - client,
-    // 2026-11-12), the compressors do not let go, the auto tone does not learn from it.
+    // went to After silence, +12 dB where it was set to the top, and the music came back that much too loud for its
+    // first second - client, 2026-11-12; its default holds since 2026-12-16, which takes that jump away but not the
+    // rest), the compressors do not let go, the auto tone does not learn from it.
     void setVolume(double output, double input = 1.0, bool inputMuted = false) {
         volOut_.store(output, std::memory_order_relaxed);
         volIn_.store(input, std::memory_order_relaxed);

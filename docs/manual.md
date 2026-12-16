@@ -41,7 +41,7 @@ Each deck runs the same chain of processing stages:
 
 | Step | What it does for you |
 |---|---|
-| **Leveller** | A slow, automatic hand on the volume: quiet and loud songs come out at the same loudness. It does not follow the music within a song and holds still during fades and short pauses; a quiet part that stays (a soft verse, a breakdown) comes up to the target after a few seconds. After 2 seconds of silence (a stopped deck) it goes to +12 dB (the "After silence" setting), so the next song starts from the top and comes down as far as it needs. |
+| **Leveller** | A slow, automatic hand on the volume: quiet and loud songs come out at the same loudness. It does not follow the music within a song and holds still during fades and short pauses; a quiet part that stays (a soft verse, a breakdown) comes up to the target after a few seconds. After 2 seconds of silence (a stopped deck) it keeps the gain it has, so a new song starts as calmly as the last one ended; set "After silence" to a number if you would rather have the next song start from there. |
 | **Noise** | Noise reduction (off unless you switch it on): hiss, hum and rumble are turned down in pauses and quiet passages, in four bands; the music above its threshold passes untouched. |
 | **EQ** | The tone of the music: bass, low-mid, presence and treble - and up to six more bells (low, body, mid, upper-mid, high, air): as many points as the MB Compressor has bands, or a count of its own up to ten -, an automatic tone correction per song, a sub-bass generator and a contour for quiet listening. |
 | **Compressor** | Evens out the loud parts within a song. |
@@ -544,7 +544,7 @@ the audio again (a short fade-out and fade-in).
 | **ASIO driver** | The installed ASIO drivers. **Open driver** opens it (DJAP asks first: it may take the interface from other programs); **Close driver** releases it; **Control panel** opens the driver's own settings (buffer size, clock source). Under it: the driver's state. |
 | **Deck A / B input**, **output** | ASIO: a channel pair per deck, with the driver's channel names once it is open. Other APIs: an input and an output device per deck; *(none)* = the deck does not run. A saved device that is not connected shows "(not found)". |
 | **Sample rate** | 44.1, 48, 88.2 or 96 kHz. ASIO uses this rate if the driver accepts it, else the interface's own rate. Other APIs convert when a device runs at another rate. |
-| **Buffer size** | ASIO: the driver's preferred size, or a size it allows. Other APIs: the period asked of Windows. Smaller = less latency, more risk of dropouts (watch Health). |
+| **Buffer size** | ASIO: the driver's preferred size, or a size it allows. WASAPI (shared): the sizes the deck's output device itself allows, so the size you pick is the one the stream gets; the device's own period is marked. DirectSound and MME: the period asked of Windows. Smaller = less latency, more risk of dropouts (watch Health). |
 | **Look-ahead** | The limiter's look-ahead: 0, 1.5 (default), 2, 3 or 5 ms, the same for both decks. Longer handles peaks more gently. Every choice above 0 limits the true peak; at 0 ms the limiter holds only the sample peak (true peaks can pass the ceiling) and adds no delay. Changed at once with a short fade. (The former 0.5 and 1.0 ms were too short for the true-peak detector and are now 1.5 ms.) |
 | **Oversampling** | 2x, 4x (default) or 8x, both decks: how many times the sample rate the soft clipper and the exciter work at. Their overtones above the audio band would fold back as harsh tones that do not belong to the music; 2x leaves a rest on hard-driven high tones (about 40 dB under a 15 kHz tone), 4x and 8x take it away (60 to more than 100 dB under) at a little more CPU. Adds no latency. Changed with a short fade of those two stages. |
 | **The LEDs** before the input, output and fallback lists | **Green**: the device is there (online). **Red**: it is not among the devices now - switched off, unplugged, out of reach. **Grey**: not known - an ASIO driver that is installed but not open. DJAP looks every 3 seconds while the Setup window is open. |
@@ -708,7 +708,7 @@ Defaults below are those of Medium.
 | Release | s per 10 dB | 0.2 .. 20 | 1.5 (Gentle, DAB+: 5) | How fast the gain goes up when the music is clearly too soft (a soft intro, a quiet song after a loud one). Shorter: on level sooner, but the rise is easier to hear; longer: a gentler turn of the knob. |
 | Hold below | LU | 5 .. 20 | 10 | Holds the gain while the music is this far under the target: fades and pauses are not pumped up. A quiet part that stays this low for the Quiet wait without fading (a soft intro or verse, a breakdown) is levelled like the rest. |
 | Quiet wait | s | 0.5 .. 10 | 1 (Gentle, DAB+: 3) | How long such a quiet part waits before it is levelled. Shorter: a soft intro comes up sooner; longer: the start of a breakdown or a fade is surer to be left alone. |
-| After silence | dB | hold, 0 .. 15 | 12 | The gain after at least 2 seconds of silence (a stopped deck), where the next song starts (at most the Range). Higher: a soft intro is on level at once, a loud song is too loud for its first moments; lower: a gentler start, a soft song comes up a little later. "hold" (its line dragged under the target's line): the gain stays where the last song left it. |
+| After silence | dB | hold, 0 .. 15 | hold | The gain after at least 2 seconds of silence (a stopped deck), where the next song starts (at most the Range). "hold" (the default; its line dragged under the target's line): the gain stays where the last song left it - every song starts as calmly as the last one ended. A number instead: higher means a soft intro is on level at once but a loud song is too loud for its first moments, lower means a gentler start and a soft song that comes up a little later. |
 | Window | dB | 0 .. 3 | 1 | While the music stays within this many dB of the target the gain rests: it only drifts, at a tenth of Speed. When the level leaves the window the gain moves at Speed again, all the way to the target. 0: the gain follows every small move (more even, but the gain never stands still); wider: a calmer gain that leaves a song's own ups and downs alone. |
 
 The Window keeps the leveller from working all the time. A song's level wanders a decibel up and down from phrase to
@@ -718,9 +718,11 @@ the moves that matter, such as a soft intro or a loud chorus.
 
 Attack and Release never move slower than Speed. The Attack also works when the compressor is on: a loud entry that
 the compressor would otherwise hold down for many seconds is turned down by the leveller within about a second. After at least 2 seconds of silence (a stopped deck) the gain goes to
-After silence, +12 dB by default (or the Range, if that is less), whatever it was: a soft intro is on level from its
-first moment, and a louder song comes down from there at once at the Attack speed. A loud song is therefore too loud for
-its first 1 to 2 seconds (with the limiter holding the peaks); a shorter Attack or a lower After silence shortens that. A shorter gap changes nothing. The defaults were
+After silence. That is "hold" by default: the gain stays where the last song left it, so a new song starts as calmly as
+the last one ended and the leveller walks to the target from there at the Attack or Release speed. Set to a number
+instead (at most the Range), the gain goes there inside the silence, whatever it was: a soft intro is then on level
+from its first moment, but a loud song is too loud for its first 1 to 2 seconds (with the limiter holding the peaks) -
+a shorter Attack or a lower After silence shortens that. A shorter gap changes nothing. The defaults were
 chosen on 18 songs with soft intros: they bring such an intro to the target about a quarter sooner than before,
 without a song coming in louder at its loud part.
 
@@ -739,9 +741,10 @@ right); a line is taken anywhere along it, or by its round mark.
   - **Hold below** - the level line under the target: music under it is left alone.
   - **Quiet wait** - the upright line near the right edge, that long before "now"; the thick stretch on the Hold
     below line shows the same time.
-  - **After silence** - the level line the gain goes to after a silence. By default it lies on the Range's upper
-    line: there the line whose name is nearer is taken (After silence left of the middle, the Range right of it).
-    Dragged under the target's line it is "hold".
+  - **After silence** - the level line the gain goes to after a silence. By default it is "hold": the mark sits
+    under the target's line and there is no line. Dragged up to a number it can land on the Range's upper line
+    (both 12 dB); there the line whose name is nearer is taken (After silence left of the middle, the Range right
+    of it).
   - Every line's name carries its value ("Range 12.0 dB"). The legend over the graph lists the five values too;
     the mouse wheel over one of them is one step.
 - **Attack**, **Release** and **Speed** - an example and how it comes out over time: music that is 10 dB too loud,
@@ -1034,8 +1037,8 @@ limiter on.
 - For mixed old and new music, an **EQ** with auto tone (Oldies or Auto) usually does more for the balance than
   changing the loudness preset.
 - If the volume seems to drift within songs, widen the leveller's **Window** or lower its **Speed**; if new songs take
-  too long to settle, raise the Speed (a song after a silence starts from "After silence", +12 dB, and comes down at
-  the Attack speed).
+  too long to settle, raise the Speed or the "After silence" setting (at "hold", its default, a song after a silence
+  starts where the last one left the gain and walks from there).
 - If the sound "breathes" or pumps with the beat, look at the compressor's **Side-chain high-pass** first: at 150 Hz
   (the shipped value) the kick does not move the compressor. A loudness preset of your own that was saved before
   2026-11-12 still has 80 Hz - set it to 150. After that, lengthen the compressor and MB Compressor **Release**, or lower

@@ -290,13 +290,17 @@ tenth of that (4.3).
   rises more than 1 dB per second (a track fading in), for at most 15 s; then the 3 s detector starts from the level
   reached. Measured: a 12 s fade-in from -50 dB ended 5.1 LU too loud without, 0.04 LU with.
 - **Start after silence.** After at least 2 s in which every control block is under -60 LUFS (a stopped deck) the gain
-  goes to *After silence* (+12 dB by default, at most the Range), whatever it was, as a 60 dB/s ramp inside the silence
-  (client, 2026-11-08; a slider since 2026-11-12, "hold" leaves the gain where it was). A soft intro is on level from
-  its first moment. A louder song starts the catch-up at once, without the 1.5 s of the warm start, but in those 1.5 s
+  goes to *After silence* (at most the Range), whatever it was, as a 60 dB/s ramp inside the silence
+  (client, 2026-11-08; a slider since 2026-11-12). Its default is "hold", which leaves the gain where the last song
+  left it: a deck that is stopped between songs is 2 s of silence every time, so a fixed start made every song begin
+  up to a Range too loud (client, 2026-12-16, with the plug-in per deck in his DJ program). What follows describes a
+  value. A soft intro is then on level from its first moment. A louder song starts the catch-up at once, without the 1.5 s of the warm start, but in those 1.5 s
   the gain only comes down: the 0.4 s level, rising from nothing, can only read too low (from the top the gain can
   only come down anyway). A softer song goes on up after them. The silence also clears the trend detector: it kept
-  the last song's level, and a soft song after a loud one read as a fall (no turning up for 6 s). The price is a loud song's first moments: at -8 LUFS after 3 s of silence in Medium (target -14) the
-  output is -7 .. -9 LUFS for the first second and on target after about 3 s; the Attack sets how long that lasts.
+  the last song's level, and a soft song after a loud one read as a fall (no turning up for 6 s) - that holds for
+  "hold" too. The price of a fixed start is a loud song's first moments: at -8 LUFS after 3 s of silence in Medium
+  (target -14, After silence +12) the output is -7 .. -9 LUFS for the first second and on target after about 3 s; the
+  Attack sets how long that lasts. That is why the default is "hold".
   Freeze keeps its gain, and a stream that starts in the music starts as before: only measured silence counts.
 - **Fast down (Attack).** When the gain is more than 3 dB above what the 3 s level needs - a loud song after a quiet intro or a
   break - it comes down at the *Attack* speed (seconds per 10 dB, default 1 s: 10 dB/s), following the 0.4 s level (the 3 s average lags
@@ -806,8 +810,9 @@ DJAP follows that volume itself, when the option is on:
 - Windows' mute on such a cable (or its volume at 0) is silence at the deck's input. It is not a stopped deck: the
   program tells the deck that its input is muted, and for as long as that lasts the leveller's detectors, the
   compressor, the MB compressor, the de-esser and the auto tone stay as they are. Until 2026-11-12 the leveller went to
-  *After silence* (+12 dB) after 2 s of it, and the music came back too loud: +6.1 dB in the first second for a song
-  at -9 LUFS after 5 s of mute; now +0.4 dB.
+  *After silence* after 2 s of it, and with that at +12 dB the music came back too loud: +6.2 dB in the first second
+  for a song at -9 LUFS after 5 s of mute; now +0.5 dB. Since 2026-12-16 *After silence* holds by default, which takes
+  the leveller's jump away on its own (+0.8 dB), but the other stages still let go without the flag.
 
 ## 15. Meters and graphs
 
@@ -889,7 +894,11 @@ output device - no buffer, but two devices on different clocks drift apart and g
 stream runs on its own thread, registered with Windows' multimedia scheduler (MMCSS) as
 "Pro Audio" for WASAPI. In shared mode, when the rate asked for is the device's own, miniaudio uses Windows'
 low-latency audio engine (IAudioClient3) by itself; in exclusive mode the stream has 2 periods instead of 3, one
-period less latency. DJAP also asks Windows not to throttle it for power (EcoQoS): it usually sits hidden in the
+period less latency. That engine takes a period only on the device's own step, between its shortest and its longest,
+so Setup's *Buffer size* list for a shared WASAPI route is built from the output device itself (the same query, asked
+without opening a stream): every size is one the device can really take, its own period among them and marked. A size
+off the step would be answered with the default period of about 10 ms and nothing would say so, which is why the list
+no longer offers one. DirectSound, MME and exclusive mode have no such query and keep the fixed list. DJAP also asks Windows not to throttle it for power (EcoQoS): it usually sits hidden in the
 notification area, where Windows 11 may otherwise slow a program down and coalesce its timers.
 
 ### 16.4 Health

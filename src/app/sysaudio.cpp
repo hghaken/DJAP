@@ -381,6 +381,43 @@ SysAudio::EnginePeriods SysAudio::inputPeriods(const std::string& device) {
     return p;
 }
 
+SysAudio::EnginePeriods SysAudio::outputPeriods(const std::string& device) {
+    EnginePeriods p;
+    if (g_nullBackend.load()) return p;
+    onHelper([&] {
+        ma_context ctx;
+        const ma_backend b = ma_backend_wasapi;
+        if (ma_context_init(&b, 1, nullptr, &ctx) != MA_SUCCESS) return;
+        ma_device_info* play = nullptr;
+        ma_device_info* cap = nullptr;
+        ma_uint32 nPlay = 0, nCap = 0;
+        if (ma_context_get_devices(&ctx, &play, &nPlay, &cap, &nCap) == MA_SUCCESS)
+            if (const ma_device_id* id = findDevice(AudioApi::Wasapi, play, nPlay, device)) p = periodsOf(id->wasapi);
+        ma_context_uninit(&ctx);
+    });
+    return p;
+}
+
+std::vector<unsigned> SysAudio::sharedBufferSizes(const EnginePeriods& p, double rate, const long* wanted,
+                                                  size_t count) {
+    std::vector<unsigned> out;
+    if (!p.known || p.stepFrames == 0 || p.maxFrames == 0 || std::fabs(p.rate - rate) > 0.5) return out;
+    auto add = [&](unsigned f) {
+        if (f >= p.minFrames && f <= p.maxFrames && std::find(out.begin(), out.end(), f) == out.end())
+            out.push_back(f);
+    };
+    for (size_t i = 0; i < count; ++i) {
+        if (wanted[i] <= 0) continue;
+        // the same step rule the engine applies (onStep, without its cap on the default: a longer buffer is safer,
+        // not shorter)
+        const unsigned w = static_cast<unsigned>(wanted[i]);
+        add((std::max(w, p.minFrames) + p.stepFrames - 1) / p.stepFrames * p.stepFrames);
+    }
+    add(p.defaultFrames); // always usable, whether or not it sits on the step
+    std::sort(out.begin(), out.end());
+    return out;
+}
+
 bool SysAudio::start(AudioApi api, const SysRoute routes[2], double sampleRate, unsigned periodFrames, bool exclusive,
                      AsyncInput* const drift[2], bool oneDeviceDuplex, AudioEngine& engine, const std::function<void(double)>& beforeStart,
                      std::string& error) {

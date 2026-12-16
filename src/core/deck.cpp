@@ -50,10 +50,12 @@ const double kSteadyDb = 3.5;
 const double kQuietMusicLu = 12.0;
 const double kFastUpDb = 4.0;
 const double kFastUpDoneDb = 1.0;
-// After a long silence (a stopped deck) the gain goes to the preset's After silence (+12 dB by default), at most its
-// Range, whatever it was (client, 2026-11-08: "after a silence the leveller always starts at +12 dB"; 2026-11-12: "make
-// this adjustable"): a soft intro is on level from its first moment, and a louder song comes down from there at once at
-// the Attack speed. The move is made in the silence, as a ramp: no step in whatever noise is left.
+// After a long silence (a stopped deck) the gain goes to the preset's After silence, at most its Range, whatever it was
+// (client, 2026-11-08: "after a silence the leveller always starts at +12 dB"; 2026-11-12: "make this adjustable"): a
+// soft intro is on level from its first moment, and a louder song comes down from there at once at the Attack speed.
+// The move is made in the silence, as a ramp: no step in whatever noise is left. The default is "hold" (2026-12-16),
+// which keeps the gain where the last song left it: a deck that is stopped between songs is 2 s of silence every time,
+// so a fixed start made every song begin up to a Range too loud ("een hard begin van elk nummer").
 const double kLongSilenceSeconds = 2.0;
 const double kSilencePower = lufsToPower(-60.0);
 const double kSilenceRiseDbPerSecond = 60.0;

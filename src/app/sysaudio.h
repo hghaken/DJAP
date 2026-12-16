@@ -76,6 +76,16 @@ public:
         unsigned defaultFrames = 0, stepFrames = 0, minFrames = 0, maxFrames = 0;
     };
     static EnginePeriods inputPeriods(const std::string& device);
+    // The same for a WASAPI playback device: what Setup's buffer list may offer for a WASAPI route.
+    static EnginePeriods outputPeriods(const std::string& device);
+    // The buffer sizes shared WASAPI really uses on such a device at `rate`, taken from `wanted` (frames): each one
+    // snapped up onto the device's step, within its shortest and longest period, with the device's own default among
+    // them and without repeats. Empty when the device has no low-latency mode, is not there, or runs at another rate
+    // in Windows - Setup then offers its own list. A size that is not one of these is not what the stream gets:
+    // Windows' low-latency mode (IAudioClient3) is taken only for a request on the step, and miniaudio otherwise
+    // falls back to the default period without saying so (outside reviews 5 and 10).
+    static std::vector<unsigned> sharedBufferSizes(const EnginePeriods& p, double rate, const long* wanted,
+                                                   size_t count);
     // A shared request of `frames` put on the device's step, within its shortest and longest (Windows' low-latency
     // mode is used only for such a request - eighth outside review: a request off the step fell back to 10 ms);
     // 0 (Windows' default) when the device has no such mode or runs at another rate in Windows than `rate`.

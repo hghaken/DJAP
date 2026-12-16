@@ -285,7 +285,8 @@ void AudioWindow::createControls() {
                      L"device runs at another rate.");
     tips_.add(buffer_, L"Frames per period. Smaller = lower latency, but more risk of dropouts when the PC is busy "
                        L"(watch the Health window: late periods are dropouts). ASIO: the driver's preferred size or a size it "
-                       L"allows. Other APIs: the period asked of Windows.");
+                       L"allows. Shared WASAPI: the sizes the output device itself allows, so what you pick is what the "
+                       L"stream gets. DirectSound and MME: the period asked of Windows.");
     tips_.add(link_, L"On: deck B always uses deck A's loudness preset and EQ - the main window then shows one set of "
                      L"controls (deck A's), and its Bypass counts for both decks.");
     tips_.add(follow_, L"On: the volume of Windows' default playback device - what the keyboard's volume keys and the "
@@ -684,8 +685,6 @@ void AudioWindow::fillAll() {
                 addItem(list, std::to_wstring(minutes) + (minutes == 1 ? L" minute (default)" : L" minutes"), minutes); // (Settings::retryMinutes)
             selectData(list, settings_.retryMinutes[k]);
         }
-        bufferSizes_.assign(std::begin(kPeriods), std::end(kPeriods));
-        bufferSizes_.insert(bufferSizes_.begin(), 0);
     }
 
     SendMessageW(rate_, CB_RESETCONTENT, 0, 0);
@@ -695,6 +694,39 @@ void AudioWindow::fillAll() {
         selectData(rate_, settings_.sampleRate);
     }
 
+    fillBuffers();
+    filling_ = false;
+}
+
+// The buffer list. A shared WASAPI route takes its sizes from the output device itself (IAudioClient3,
+// `SysAudio::sharedBufferSizes`): a size that is not one of the device's own is not what the stream would get -
+// Windows' low-latency mode is used only for a request on the device's step, and miniaudio otherwise falls back to
+// the default period without saying so (outside reviews 5 and 10). DirectSound, MME and exclusive WASAPI have no
+// such query and keep the fixed list; ASIO's sizes come from the open driver (fillAll). Called again when the
+// output device, the rate or exclusive mode changes, since all three change the answer.
+void AudioWindow::fillBuffers() {
+    const bool was = filling_;
+    filling_ = true;
+    long deviceDefault = 0;
+    if (!asio()) {
+        bufferSizes_.assign(std::begin(kPeriods), std::end(kPeriods));
+        AudioApi current = AudioApi::Asio;
+        apiFromName(settings_.api, current);
+        if (current == AudioApi::Wasapi && !settings_.exclusive) {
+            const std::string& dev =
+                !settings_.outDevice[0].empty() ? settings_.outDevice[0] : settings_.outDevice[1];
+            if (!dev.empty()) {
+                const SysAudio::EnginePeriods p = SysAudio::outputPeriods(dev);
+                const std::vector<unsigned> sizes =
+                    SysAudio::sharedBufferSizes(p, settings_.sampleRate, kPeriods, std::size(kPeriods));
+                if (!sizes.empty()) {
+                    bufferSizes_.assign(sizes.begin(), sizes.end());
+                    deviceDefault = static_cast<long>(p.defaultFrames);
+                }
+            }
+        }
+        bufferSizes_.insert(bufferSizes_.begin(), 0);
+    }
     SendMessageW(buffer_, CB_RESETCONTENT, 0, 0);
     for (long b : bufferSizes_) {
         std::wstring t;
@@ -704,13 +736,14 @@ void AudioWindow::fillAll() {
 #endif
         if (b == 0 && t.empty()) t = asio() ? L"driver's preferred" : L"low-latency default of the API";
         if (b > 0) t = std::to_wstring(b) + L" frames";
+        if (b > 0 && b == deviceDefault) t += L" (the device's own period)";
         addItem(buffer_, t, b);
     }
     if (!selectData(buffer_, settings_.bufferSize)) {
         addItem(buffer_, std::to_wstring(settings_.bufferSize) + L" frames (saved)", settings_.bufferSize);
         selectData(buffer_, settings_.bufferSize);
     }
-    filling_ = false;
+    filling_ = was;
 }
 
 void AudioWindow::readChoices() {
@@ -947,6 +980,8 @@ void AudioWindow::command(int id, int code) {
     }
     if ((code == CBN_SELCHANGE && !filling_) || (id == idExclusive && code == BN_CLICKED)) {
         readChoices();
+        // the output device, the rate and exclusive mode decide which buffer sizes a WASAPI route can use
+        if (id == idOutA || id == idOutB || id == idRate || id == idExclusive) fillBuffers();
         // while the audio runs a new device, pair, rate or buffer size is taken at once: the audio starts again
         if (id != idDriver && audio_.deviceRunning()) startAudio(id == idExclusive);
         onChange_();

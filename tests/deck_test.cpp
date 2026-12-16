@@ -417,9 +417,11 @@ void volume() {
     // Windows' mute on the cable the deck reads (client, 2026-11-12): the input is silent for as long as the mute
     // lasts - here 5 s, in the middle of a song, at a Windows volume of 50 % - and the music comes back 40 ms after
     // the mute is lifted. Told that the input is muted (setVolume's inputMuted), the deck keeps its detectors and
-    // gains: the music comes back as it would have played. Not told (as until now), it took the silence for a stopped
-    // deck: after 2 s the leveller went to After silence (+12 dB) and the music came back far too loud. Medium with
-    // the auto tone on, the client's own choice.
+    // gains: the music comes back as it would have played. Not told, it takes the silence for a stopped deck, and
+    // what that costs depends on After silence: with it at the top (+12 dB, the default until 2026-12-16) the music
+    // came back far too loud; with the hold that is the default now the leveller keeps its gain and only the
+    // compressors and the auto tone let go. Both are measured here. Medium with the auto tone on, the client's own
+    // choice.
     {
         PresetValues mv = shippedPresetValues(2);
         const PresetValues autoTone = shippedColourValues(shippedColourIndex("Auto"));
@@ -429,12 +431,12 @@ void volume() {
         const size_t block = 64, mute = block * (frames(4.0) / block), unmute = block * (frames(9.0) / block),
                      late = frames(0.040);
         const double level = 0.5; // the Windows volume, as a gain
-        auto played = [&](bool muted, bool told) {
+        auto played = [&](const PresetValues& pv, bool muted, bool told) {
             DeckProcessor dk;
             dk.setVolume(level, 1.0 / level);
             dk.prepare(fs);
             DeckControl c2;
-            dk.publish(makeDeckConfig(mv, c2, fs));
+            dk.publish(makeDeckConfig(pv, c2, fs));
             Buffer xl = ml, xr = mr;
             for (size_t i = 0; i < xl.size(); ++i) {
                 const float g = static_cast<float>(muted && i >= mute + late && i < unmute + late ? 0.0 : level);
@@ -449,24 +451,36 @@ void volume() {
             }
             return xl;
         };
-        const Buffer plain = played(false, false);
-        double worst[2] = {0.0, 0.0}, first[2] = {0.0, 0.0};
-        for (int told = 0; told < 2; ++told) {
-            const Buffer out = played(true, told != 0);
-            double silent = 0.0;
-            for (size_t i = mute + frames(0.3); i < unmute; ++i) silent = std::max(silent, std::fabs(static_cast<double>(out[i])));
-            CHECK(silent < 1e-3); // muted is muted
-            const size_t w = frames(0.1);
-            first[told] = tdeck::rmsDb(out, unmute + late + frames(0.15), frames(0.85)) -
-                          tdeck::rmsDb(plain, unmute + late + frames(0.15), frames(0.85));
-            for (size_t a0 = unmute + late + frames(0.15); a0 + w <= unmute + late + frames(2.5); a0 += w)
-                worst[told] = std::max(worst[told], std::fabs(tdeck::rmsDb(out, a0, w) - tdeck::rmsDb(plain, a0, w)));
-            std::printf("   Windows mute for 5 s, the deck %s: the first second after it %+.2f dB against the same music "
-                        "unmuted, at most %.2f dB off in the 2.5 s after\n", told ? "told    " : "not told", first[told],
-                        worst[told]);
+        PresetValues top = mv; // After silence at the top, the default until 2026-12-16
+        top[pLevSilence] = 12;
+        for (int fixedStart = 0; fixedStart < 2; ++fixedStart) {
+            const PresetValues& pv = fixedStart ? top : mv;
+            const Buffer plain = played(pv, false, false);
+            double worst[2] = {0.0, 0.0}, first[2] = {0.0, 0.0};
+            for (int told = 0; told < 2; ++told) {
+                const Buffer out = played(pv, true, told != 0);
+                double silent = 0.0;
+                for (size_t i = mute + frames(0.3); i < unmute; ++i) silent = std::max(silent, std::fabs(static_cast<double>(out[i])));
+                CHECK(silent < 1e-3); // muted is muted
+                const size_t w = frames(0.1);
+                first[told] = tdeck::rmsDb(out, unmute + late + frames(0.15), frames(0.85)) -
+                              tdeck::rmsDb(plain, unmute + late + frames(0.15), frames(0.85));
+                for (size_t a0 = unmute + late + frames(0.15); a0 + w <= unmute + late + frames(2.5); a0 += w)
+                    worst[told] = std::max(worst[told], std::fabs(tdeck::rmsDb(out, a0, w) - tdeck::rmsDb(plain, a0, w)));
+                std::printf("   Windows mute for 5 s, After silence %s, the deck %s: the first second after it %+.2f dB "
+                            "against the same music unmuted, at most %.2f dB off in the 2.5 s after\n",
+                            fixedStart ? "+12 dB" : "hold  ", told ? "told    " : "not told", first[told], worst[told]);
+            }
+            // at the top the silence turns the gain up and the music comes back far too loud; with hold the leveller
+            // stays put and what is left is the compressors and the auto tone letting go - smaller, and still worse
+            // than being told
+            if (fixedStart)
+                CHECK(first[0] > 3.0);
+            else
+                CHECK(first[0] < 2.0);
+            CHECK(worst[0] > worst[1] + 0.2); // being told helps either way
+            CHECK(worst[1] < 1.0);            // told: as if it had played on
         }
-        CHECK(first[0] > 3.0);  // the fault: it comes back far too loud
-        CHECK(worst[1] < 1.0);  // told: as if it had played on
     }
 }
 

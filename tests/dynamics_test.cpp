@@ -344,14 +344,16 @@ void compressorKick() {
     CHECK(moves[2] < 0.4 * moves[1]);
 }
 
-// After a silence of at least 2 s the leveller always starts at +12 dB (client, 2026-11-08), whatever it was: a loud
-// song first (gain about -8 dB), then a pause, then the next song. A low target: +12 dB must not reach the clip guard.
+// "After silence" set to the top: the leveller starts at +12 dB after a silence of at least 2 s (client, 2026-11-08),
+// whatever it was - a loud song first (gain about -8 dB), then a pause, then the next song. A low target: +12 dB must
+// not reach the clip guard. It is no longer the default (see the end of this test).
 void levellerSilenceStart() {
     std::printf("-- leveller after a silence (target -24 LUFS, range 12 dB; a song at -16 LUFS, a pause, the next song)\n");
     PresetValues v = allOff();
     v[pLevOn] = 1;
     v[pTarget] = -24;
     v[pLevRange] = 12;
+    v[pLevSilence] = 12; // the top; the default holds
     v[pLevSpeed] = 1;
     v[pLevAttack] = 1.0; // 10 dB/s
     const double first = 15.0, after = 10.0;
@@ -448,6 +450,24 @@ void levellerSilenceStart() {
     g0 = gainAt(s, o, 0.0, 0.1);
     std::printf("   after silence hold: gain %.2f dB in the first 100 ms\n", g0);
     CHECK_NEAR(g0, before, 0.5);
+
+    // "hold" is the default of every shipped preset (client, 2026-12-16, with the plug-in per deck in his DJ program:
+    // "bij elke start van een nieuw nummer start DJAP op +12 dB. Dat geeft een hard begin van elk nummer. houd de
+    // laatste leveller instelling vast"). A deck that is stopped between songs is 2 s of silence every time, so the
+    // start at the top made every song begin up to a Range too loud until the Attack speed had pulled it back. The
+    // parameter stays: a preset that wants a fixed start sets it.
+    CHECK(defaultValues()[pLevSilence] < 0.0);
+    for (int i = 0; i < kShippedPresetCount; ++i) CHECK(shippedPresetValues(i)[pLevSilence] < 0.0);
+    PresetValues shipped = shippedPresetValues(shippedPresetIndex("Medium"));
+    shipped[pTarget] = -24;
+    s = song(3.0, -40.0);
+    o = run(fs, shipped, s.l, s.r);
+    g0 = gainAt(s, o, 0.0, 0.1);
+    const double shippedBefore = tdeck::rmsDb(o.l, static_cast<size_t>(13 * fs), static_cast<size_t>(fs)) -
+                                 tdeck::rmsDb(s.l, static_cast<size_t>(13 * fs), static_cast<size_t>(fs));
+    std::printf("   shipped Medium: gain %.2f dB before the pause, %.2f dB in the first 100 ms of the next song\n",
+                shippedBefore, g0);
+    CHECK_NEAR(g0, shippedBefore, 1.0);
 
     // a frozen leveller stays frozen, also in a silence
     DeckProcessor d;

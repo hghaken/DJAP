@@ -208,6 +208,57 @@ void onStep() {
     CHECK(SysAudio::onStep(vac, 176, 44100.6) == 0);
 }
 
+// Setup's buffer list for a shared WASAPI route: the sizes the output device itself allows, snapped onto its step
+// (outside reviews 5 and 10: a size off the step is not what the stream gets, and nothing says so).
+void bufferList() {
+    std::printf("-- the buffer sizes a shared WASAPI device allows\n");
+    const long wanted[] = {64, 128, 192, 256, 480, 512, 1024}; // audiodlg's kPeriods
+    const size_t n = std::size(wanted);
+    SysAudio::EnginePeriods hd; // a step of 128 frames at 48 kHz, 128 .. 480, default 480
+    hd.known = true;
+    hd.rate = 48000;
+    hd.defaultFrames = 480;
+    hd.stepFrames = 128;
+    hd.minFrames = 128;
+    hd.maxFrames = 480;
+    std::vector<unsigned> l = SysAudio::sharedBufferSizes(hd, 48000.0, wanted, n);
+    // 64 and 128 -> 128, 192 and 256 -> 256; 480 lands on 512, over the longest, and is left out, as are 512 and
+    // 1024; the device's own 480 is always there, step or no step
+    const std::vector<unsigned> expect{128, 256, 480};
+    CHECK(l == expect);
+    for (unsigned f : l) {
+        CHECK(f >= hd.minFrames && f <= hd.maxFrames);  // every size the device can really take
+        CHECK(f == hd.defaultFrames || f % hd.stepFrames == 0); // and on its step, bar the default
+    }
+    SysAudio::EnginePeriods vac = hd; // a virtual cable: every frame from 45 to 441 at 44.1 kHz
+    vac.rate = 44100;
+    vac.defaultFrames = 441;
+    vac.stepFrames = 1;
+    vac.minFrames = 45;
+    vac.maxFrames = 441;
+    l = SysAudio::sharedBufferSizes(vac, 44100.0, wanted, n);
+    const std::vector<unsigned> expectVac{64, 128, 192, 256, 441}; // 480 and up are over the longest
+    CHECK(l == expectVac);
+    // another rate in Windows, no low-latency mode, no step: no list at all - Setup keeps its own
+    CHECK(SysAudio::sharedBufferSizes(vac, 48000.0, wanted, n).empty());
+    SysAudio::EnginePeriods none = vac;
+    none.known = false;
+    CHECK(SysAudio::sharedBufferSizes(none, 44100.0, wanted, n).empty());
+    none = vac;
+    none.stepFrames = 0;
+    CHECK(SysAudio::sharedBufferSizes(none, 44100.0, wanted, n).empty());
+    none = vac;
+    none.maxFrames = 0;
+    CHECK(SysAudio::sharedBufferSizes(none, 44100.0, wanted, n).empty());
+    // a device that allows only its own period: one entry, no repeats
+    SysAudio::EnginePeriods one = hd;
+    one.stepFrames = 480;
+    one.minFrames = 480;
+    one.maxFrames = 480;
+    l = SysAudio::sharedBufferSizes(one, 48000.0, wanted, n);
+    CHECK(l.size() == 1 && l[0] == 480);
+}
+
 // The settings lock: a second taker waits until the first lets go (the program and a plug-in saving at once).
 void settingsLock() {
     std::printf("-- the settings lock: one writer at a time\n");
@@ -324,6 +375,7 @@ int main() {
     captureOnly(inputs[0].name);
     inputRecovery(route);
     onStep();
+    bufferList();
     settingsLock();
     return test::finish("sysaudio_test");
 }

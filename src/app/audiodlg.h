@@ -73,6 +73,7 @@ private:
     void factoryReset(); // asks, then lets the owner reset
     void describe(std::wstring& info, std::wstring& state) const; // the driver's or the devices' line, what runs
     std::wstring messages() const;                                // a device's error, the main window's notes
+    void fillBuffers(); // the buffer list; a shared WASAPI route takes its sizes from the output device
     bool asio() const;
     bool mixed() const; // ASIO, with the decks' inputs from devices of another API
     int px(double x) const { return static_cast<int>(x * dpi_ / 96.0 + 0.5); }
