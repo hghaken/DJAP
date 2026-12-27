@@ -3,6 +3,7 @@
 // --simulate <file.wav> runs the file through both decks in real time with the output thrown away (no sound).
 // Without them only one instance runs; the first start (no audio device chosen) opens the Audio window.
 // --autostart (the Run entry of "Start with Windows"): the window starts hidden in the notification area.
+#include "applog.h"
 #include "appstate.h"
 #include "audioio.h"
 #include "mainwnd.h"
@@ -10,6 +11,7 @@
 #include "settings.h"
 #include "settingslock.h"
 #include "theme.h"
+#include "version.h"
 
 #include <windows.h>
 #include <commctrl.h>
@@ -145,6 +147,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         ini = settingsFile();
     }
 
+    // the log beside the settings file in use, so a test run never writes in the user's own folder (applog.h)
+    applog::open(ini.parent_path() / "DJAP-log.txt", "program", AP_VERSION_STRING);
+    applog::watchGui(true); // a window that stops answering leaves a line saying how long and after what
+
     Settings settings;
     std::error_code ec;
     // a settings file that is there but cannot be read (a virus scanner, a sync tool holding it): tried for about 2 s;
@@ -202,6 +208,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
             audio.stopSimulation();
         }
     }
+    applog::close(); // the closing line; stops the watchdog thread
     theme::shutdown();
     CoUninitialize();
     // last: a new start of the program waits until this one has let go of the driver

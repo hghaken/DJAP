@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "plugin.h"
 
+#include "applog.h"
 #include "appstate.h"
 #include "pluginids.h"
 #include "pluginview.h"
 #include "settingslock.h"
+#include "version.h"
 
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
@@ -360,13 +362,19 @@ tresult PLUGIN_API Plugin::initialize(FUnknown* context) {
     addAudioInput(STR16("Stereo In"), SpeakerArr::kStereo);
     addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
     if (slot_ <= 0) slot_ = takeSlot(this);
-    loadLists();
+    loadLists(); // sets ini_, beside which the log goes
+    // the log covers the whole session, window or no window (applog.h)
+    if (!ini_.empty()) {
+        applog::open(ini_.parent_path() / "DJAP-Plugin-log.txt", "plug-in", AP_VERSION_STRING);
+        applog::write("instance " + std::to_string(slot_) + " loaded by the host");
+    }
     addParameters();
     setLatencyFrom(lookMs_);
     return kResultOk;
 }
 
 tresult PLUGIN_API Plugin::terminate() {
+    applog::write("instance " + std::to_string(slot_) + " ended by the host");
     closeEditors();
     // a host that ends the plug-in before its window: the window goes now and never calls the plug-in again
     if (view_) view_->detach();

@@ -92,7 +92,8 @@ target_compile_options(miniaudio PRIVATE /W0)
 target_link_libraries(miniaudio PUBLIC ole32 winmm)
 
 # ---- Shared by the GUI and the command line: settings location, text conversion, audio devices ----
-add_library(apapp STATIC src/app/appstate.cpp src/app/mediafile.cpp src/app/sysaudio.cpp src/app/latencyprobe.cpp)
+add_library(apapp STATIC src/app/appstate.cpp src/app/mediafile.cpp src/app/sysaudio.cpp src/app/latencyprobe.cpp
+                        src/app/applog.cpp)
 target_include_directories(apapp PUBLIC src/app "${CMAKE_BINARY_DIR}/generated")
 ap_own(apapp)
 target_link_libraries(apapp PUBLIC apcore miniaudio shell32 ole32 mfplat mfreadwrite mfuuid)
@@ -172,6 +173,16 @@ add_executable(placement_test tests/app/placement_test.cpp src/app/placement.cpp
 target_include_directories(placement_test PRIVATE tests)
 ap_own(placement_test)
 target_link_libraries(placement_test PRIVATE apapp comctl32 user32)
+# the log beside the settings file and its watchdog on the window thread
+add_executable(applog_test tests/app/applog_test.cpp)
+target_include_directories(applog_test PRIVATE tests)
+ap_own(applog_test)
+target_link_libraries(applog_test PRIVATE apapp)
+# the update check: a hung check must never hold the thread that ends it (the plug-in's window closing)
+add_executable(updater_test tests/app/updater_test.cpp src/app/updater.cpp)
+target_include_directories(updater_test PRIVATE tests)
+ap_own(updater_test)
+target_link_libraries(updater_test PRIVATE apapp winhttp)
 # the deck colours of the title bars: the colours, their contrast, Windows taking them (one hidden window)
 add_executable(theme_test tests/app/theme_test.cpp src/app/theme.cpp)
 target_include_directories(theme_test PRIVATE tests src/app)

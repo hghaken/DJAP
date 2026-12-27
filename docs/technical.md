@@ -1055,6 +1055,15 @@ buffers.
   registered after it is unloaded (they would point into freed code), so the classes and GDI+ are registered with
   the first open window and removed with the last. Common controls version 6 come from the DLL's own manifest
   (`ISOLATION_AWARE_ENABLED`), whatever the host's manifest says.
+- **The host's GUI thread.** The window lives on it, so nothing on that thread may wait for something outside the
+  program. Windows draws a window that has not taken a message for five seconds as "not responding", and the DJ then
+  sees no DJAP at all while the music plays on - the audio runs on the host's audio thread and never touches any of
+  this. Two things follow. Every wait is bounded or breakable: the settings mutex has a two-second timeout, and
+  ending the update check closes the WinHTTP handles of a request still running, so the blocking call in its own
+  thread fails at once instead of sitting out its timeouts (measured against a socket that accepts and never
+  answers: 12.7 s for a check, up to 30 s for a download). And the thread writes a heartbeat: at every timer tick it
+  stamps the time, and a watchdog thread notes in the log when five seconds pass without one, with the last step
+  before it (manual 13.1). A freeze in a venue then explains itself afterwards, without a debugger.
 - **Verification.** `plugin_test` loads the built plug-in like a host and compares it with a `DeckProcessor` given
   the same values: bit-exact over 8 s at block sizes 512, 333, 1024, 64 and 1 with a target change half-way;
   bit-exact after a state is stored and loaded into a new instance; Bypass is the input delayed by the reported

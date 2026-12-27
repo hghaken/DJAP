@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mainwnd.h"
 
+#include "applog.h"
 #include "appstate.h"
 #include "meterview.h"
 #include "placement.h"
@@ -521,6 +522,7 @@ LRESULT MainWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         command(LOWORD(wp), HIWORD(wp));
         return 0;
     case WM_TIMER:
+        applog::beat(); // the GUI thread is alive (applog's watchdog notices when this stops)
         if (wp == kStartTimer) {
             recoverAudio();
             return 0;
@@ -1230,6 +1232,7 @@ void MainWindow::updateVolume() {
 }
 
 void MainWindow::setMessage(const std::string& text) {
+    if (!text.empty() && text != message_) applog::write("status: " + text); // what the status bar tells the user
     message_ = text;
     updateStatus();
 }

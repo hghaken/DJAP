@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -24,6 +25,8 @@ struct UpdateView {
     bool canCheck = false, canInstall = false;
 };
 
+class UpdaterNet; // holds the handles of the request running now, so cancel() can break it off (updater.cpp)
+
 class Updater {
 public:
     enum class State { Idle, Checking, UpToDate, Available, Downloading, Ready, Failed };
@@ -33,8 +36,8 @@ public:
     static constexpr const char* kRepo = "https://github.com/hghaken/DJAP";
     static constexpr const char* kLatestPage = "https://github.com/hghaken/DJAP/releases/latest";
 
-    Updater() = default;
-    ~Updater(); // waits for a running check or download
+    Updater();
+    ~Updater(); // gives a running check or download up (cancel)
     Updater(const Updater&) = delete;
     Updater& operator=(const Updater&) = delete;
 
@@ -46,6 +49,11 @@ public:
     // False (and why) when Windows refused - the permission prompt declined, for example. `testIni`: a test run's
     // settings file (--ini), which the program is started again with; empty for the real program.
     bool launch(const std::filesystem::path& testIni, std::string& error);
+
+    // Gives up a check or download that is running: the network call is broken off, so this returns at once even on
+    // a dead network. The plug-in calls it when its last window closes, on the DJ program's GUI thread - waiting for
+    // WinHTTP's timeouts there froze that window (client, 2026-12-27). Safe when nothing runs.
+    void cancel();
 
     static UINT message();
     State state() const { return state_.load(); }
@@ -66,6 +74,7 @@ private:
     ReleaseInfo release_;
     std::string error_, setup_, setupSha_, checkedAt_, url_; // setupSha_: the checksum it was checked against
     std::thread worker_;
+    std::unique_ptr<UpdaterNet> net_; // the handles of the request running now (updater.cpp)
 };
 
 // The line and buttons the About window shows of `u` (the program's Setup / About and the plug-in's About share it).

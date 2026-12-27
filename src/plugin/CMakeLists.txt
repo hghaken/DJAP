@@ -37,6 +37,7 @@ smtg_add_vst3plugin(DJAPPlugin PACKAGE_NAME "DJAP" SOURCES_LIST
     ${CMAKE_SOURCE_DIR}/src/app/autograph.cpp
     ${CMAKE_SOURCE_DIR}/src/app/placement.cpp
     ${CMAKE_SOURCE_DIR}/src/app/appstate.cpp
+    ${CMAKE_SOURCE_DIR}/src/app/applog.cpp
     # the About window with the update check (client, 2026-10-28: a plug-in installed on its own got no update notice)
     ${CMAKE_SOURCE_DIR}/src/app/aboutwnd.cpp
     # the Graphs button's analysis window (client, 2026-10-29)

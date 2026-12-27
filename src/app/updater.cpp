@@ -11,11 +11,63 @@
 #include <cwchar>
 #include <filesystem>
 #include <fstream>
+#include <mutex>
 #include <vector>
 
 namespace ap {
 
 namespace fs = std::filesystem;
+
+// The handles of the request running now, so a hung call can be broken off from another thread. A WinHTTP call in
+// shared mode waits for its timeout and nothing else ends it: closing its handles does, and the call then fails at
+// once. The thread puts each handle here as it makes it and takes them all back when it is done; `stop` takes them
+// instead. Whoever takes a handle closes it, so each is closed exactly once and never twice.
+// Why it matters: the plug-in ends its Updater on the DJ program's GUI thread when its last window closes, so
+// without this a dead network (a venue without internet, a captive portal) froze that window for up to a minute -
+// Windows then draws it as "not responding" (client, 2026-12-27, after a gig).
+class UpdaterNet {
+public:
+    // false: `stop` came first - the caller closes this handle itself and gives up
+    bool add(HINTERNET h) {
+        std::lock_guard<std::mutex> lock(m_);
+        if (stopped_) return false;
+        hs_.push_back(h);
+        return true;
+    }
+    void closeAll() { close(take()); } // the thread, at the end of its request
+    void stop() {                      // another thread: give the request up now
+        std::vector<HINTERNET> out;
+        {
+            std::lock_guard<std::mutex> lock(m_);
+            stopped_ = true;
+            out.swap(hs_);
+        }
+        close(out);
+    }
+    void rearm() { // a new check after one was given up
+        std::lock_guard<std::mutex> lock(m_);
+        stopped_ = false;
+    }
+    bool stopped() const {
+        std::lock_guard<std::mutex> lock(m_);
+        return stopped_;
+    }
+
+private:
+    std::vector<HINTERNET> take() {
+        std::lock_guard<std::mutex> lock(m_);
+        std::vector<HINTERNET> out;
+        out.swap(hs_);
+        return out;
+    }
+    static void close(const std::vector<HINTERNET>& hs) { // youngest first: a child before its parent
+        for (auto it = hs.rbegin(); it != hs.rend(); ++it) WinHttpCloseHandle(*it);
+    }
+    mutable std::mutex m_;
+    std::vector<HINTERNET> hs_;
+    bool stopped_ = false;
+};
+
 
 namespace {
 
@@ -69,6 +121,7 @@ struct Handle {
     }
 };
 
+
 std::string netError(DWORD e) {
     switch (e) {
     case ERROR_WINHTTP_NAME_NOT_RESOLVED:
@@ -88,29 +141,63 @@ enum class Got { Ok, NotFound, Failed };
 // GET `url`: the body into `body` (at most 4 MB), or into `out` with a SHA-256 and the progress in `percent`. Where
 // the redirects (which WinHTTP follows) ended must be allowed too (`api`: see allowed()).
 // `status`: the HTTP status (0: none came); `landed`: the address after the redirects.
+// `net` holds this request's handles while it runs, so another thread can give it up (Cancel). The timeouts are the
+// longest any one step may take; a check asks for a few kB and gets the short set, a download the long one.
 Got get(const std::string& url, const std::string& api, const wchar_t* accept, std::string* body, std::ofstream* out,
         Sha256* sha, std::atomic<int>* percent, uint64_t expected, const std::atomic<bool>& quit, std::string& error,
-        DWORD* status = nullptr, std::string* landed = nullptr) {
+        UpdaterNet& net, bool quickly, DWORD* status = nullptr, std::string* landed = nullptr) {
     Url u;
     if (!crack(url, u)) {
         error = "not a web address: " + url;
         return Got::Failed;
     }
-    Handle s{WinHttpOpen(L"DJAP-Updater", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
-                         WINHTTP_NO_PROXY_BYPASS, 0)};
-    if (!s.h) {
+    // every handle made here goes into `net`, which closes them all at the end of this function (closeAll) - or
+    // sooner, from another thread, when the request is given up
+    struct Closer {
+        UpdaterNet& net;
+        ~Closer() { net.closeAll(); }
+    } closer{net};
+    auto hold = [&net](HINTERNET h) { // false: given up while this was being made
+        if (!h) return true;
+        if (net.add(h)) return true;
+        WinHttpCloseHandle(h);
+        return false;
+    };
+    const HINTERNET session = WinHttpOpen(L"DJAP-Updater", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME,
+                                          WINHTTP_NO_PROXY_BYPASS, 0);
+    if (!hold(session) || net.stopped()) {
+        error = "the update check was given up";
+        return Got::Failed;
+    }
+    if (!session) {
         error = netError(GetLastError());
         return Got::Failed;
     }
-    WinHttpSetTimeouts(s.h, 10000, 10000, 15000, 30000);
-    Handle c{WinHttpConnect(s.h, u.host.c_str(), u.port, 0)};
-    Handle r{c.h ? WinHttpOpenRequest(c.h, L"GET", u.path.c_str(), nullptr, WINHTTP_NO_REFERER,
-                                      WINHTTP_DEFAULT_ACCEPT_TYPES, u.https ? WINHTTP_FLAG_SECURE : 0)
-                 : nullptr};
+    // a check reads a few kB and may not keep a window waiting; a download may take its time over a slow line
+    WinHttpSetTimeouts(session, 10000, 10000, quickly ? 10000 : 15000, quickly ? 10000 : 30000);
+    const HINTERNET conn = WinHttpConnect(session, u.host.c_str(), u.port, 0);
+    if (!hold(conn)) {
+        error = "the update check was given up";
+        return Got::Failed;
+    }
+    const HINTERNET req = conn ? WinHttpOpenRequest(conn, L"GET", u.path.c_str(), nullptr, WINHTTP_NO_REFERER,
+                                                    WINHTTP_DEFAULT_ACCEPT_TYPES, u.https ? WINHTTP_FLAG_SECURE : 0)
+                               : nullptr;
+    if (!hold(req)) {
+        error = "the update check was given up";
+        return Got::Failed;
+    }
+    Handle r{nullptr}; // the rest of this function reads r.h; the handles belong to `net`
+    r.h = req;
+    struct Keep { // ... so this one must not close it again
+        Handle& h;
+        ~Keep() { h.h = nullptr; }
+    } keep{r};
     const std::wstring headers = std::wstring(L"Accept: ") + accept + L"\r\n";
     if (!r.h || !WinHttpSendRequest(r.h, headers.c_str(), static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0, 0, 0) ||
         !WinHttpReceiveResponse(r.h, nullptr)) {
-        error = netError(GetLastError());
+        const DWORD e = GetLastError();
+        error = net.stopped() ? "the update check was given up" : netError(e);
         return Got::Failed;
     }
     {
@@ -143,7 +230,7 @@ Got get(const std::string& url, const std::string& api, const wchar_t* accept, s
     uint64_t total = 0;
     std::vector<char> buf(64 * 1024);
     for (;;) {
-        if (quit) {
+        if (quit || net.stopped()) {
             error = "stopped";
             return Got::Failed;
         }
@@ -190,9 +277,20 @@ fs::path updateFolder() {
 
 } // namespace
 
+Updater::Updater() : net_(std::make_unique<UpdaterNet>()) {}
+
 Updater::~Updater() {
+    cancel();
+}
+
+// Gives up a check or download that is running and waits for its thread, which a broken-off network call lets end
+// at once. Safe when nothing runs. Whatever is called next (another check, the destructor) finds it idle.
+void Updater::cancel() {
     quit_ = true;
+    net_->stop();
     join();
+    quit_ = false;
+    if (busy()) finish(nullptr, 0, State::Failed, "the update check was given up");
 }
 
 UINT Updater::message() {
@@ -231,6 +329,7 @@ void Updater::finish(HWND notify, WPARAM what, State s, const std::string& error
 void Updater::check(HWND notify, const std::string& url, const std::string& current) {
     if (busy()) return;
     join();
+    net_->rearm(); // after one that was given up
     const std::string api = url.empty() ? kLatestUrl : url;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -254,6 +353,7 @@ void Updater::check(HWND notify, const std::string& url, const std::string& curr
         std::string body, err;
         DWORD status = 0;
         const Got got = get(api, api, L"application/vnd.github+json", &body, nullptr, nullptr, nullptr, 0, quit_, err,
+                            *net_, true,
                             &status);
         ReleaseInfo r;
         if (got == Got::Failed && (status == 403 || status == 429) && api == kLatestUrl) {
@@ -262,7 +362,8 @@ void Updater::check(HWND notify, const std::string& url, const std::string& curr
             // tag, and the setup and its .sha256 sit at fixed addresses under it (the checksum is still required)
             std::string page, landed, err2;
             const Got pageGot =
-                get(kLatestPage, api, L"text/html", &page, nullptr, nullptr, nullptr, 0, quit_, err2, nullptr, &landed);
+                get(kLatestPage, api, L"text/html", &page, nullptr, nullptr, nullptr, 0, quit_, err2, *net_, true,
+                    nullptr, &landed);
             if (pageGot == Got::Ok && releaseFromTagUrl(landed, kRepo, r)) {
                 {
                     std::lock_guard<std::mutex> lock(mutex_);
@@ -309,6 +410,7 @@ void Updater::download(HWND notify) {
     const ReleaseInfo r = release();
     if (r.setupUrl.empty()) return;
     join();
+    net_->rearm();
     std::string api;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -323,7 +425,8 @@ void Updater::download(HWND notify) {
         std::string sha = r.sha256;
         if (sha.empty() && !r.sha256Url.empty() && allowed(r.sha256Url, api)) {
             std::string text;
-            if (get(r.sha256Url, api, L"application/octet-stream", &text, nullptr, nullptr, nullptr, 0, quit_, err) == Got::Ok)
+            if (get(r.sha256Url, api, L"application/octet-stream", &text, nullptr, nullptr, nullptr, 0, quit_, err,
+                    *net_, true) == Got::Ok)
                 sha = checksumFor(text, r.setupName);
         }
         if (sha.empty()) {
@@ -351,7 +454,8 @@ void Updater::download(HWND notify) {
                 finish(notify, 1, State::Failed, "the download folder is not writable");
                 return;
             }
-            got = get(r.setupUrl, api, L"application/octet-stream", nullptr, &out, &h, &percent_, r.setupSize, quit_, err);
+            got = get(r.setupUrl, api, L"application/octet-stream", nullptr, &out, &h, &percent_, r.setupSize, quit_,
+                      err, *net_, false);
         }
         if (got != Got::Ok) {
             fs::remove(part, ec);

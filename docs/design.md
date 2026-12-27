@@ -559,6 +559,28 @@ the nominal rate, a buffer between them runs dry or overflows within minutes. `A
 - The deck's own processing is unchanged; this is the only path where an input adds buffering beyond the devices'
   own, and only by the user's choice.
 
+### 6.2 Nothing slow on the window thread, and a log that proves it (2026-12-27)
+
+A plug-in window runs on the host's GUI thread. Anything that waits there waits for the whole DJ program: Windows
+draws the window pale after 5 s and says "not responding", and the DJ sees no DJAP at all. So no call on that thread
+may wait for something it does not control - a network, a lock without a timeout, another process.
+
+Two rules keep it that way:
+
+- **Every wait is bounded or breakable.** `SettingsLock` takes its mutex with a 2 s timeout. `Updater::cancel` (the
+  destructor too) closes the WinHTTP handles of a request still running, which makes the blocking call in the worker
+  fail at once, and only then joins its thread - the thread must not outlive the DLL, so joining is not optional, but
+  waiting for a dead network is. Nothing else ends such a call: WinHTTP has no cancel in shared mode, and measured
+  against a socket that accepts and never answers, one check sat there 12.7 s (`updater_test --slow`); a download's
+  timeouts allow 30 s. The plug-in does exactly this when its last window closes, on the host's GUI thread. Client,
+  2026-12-27, after a gig: the plug-in froze, no window, "DJAP is not responding", and the DJ software's own switch
+  still worked - the shape a blocked GUI thread has.
+- **The thread leaves evidence.** `applog` (manual 13.1) writes a line per step that matters into `DJAP-log.txt` /
+  `DJAP-Plugin-log.txt` beside the settings file, and every window timer calls `applog::beat()`. A watchdog thread
+  looks every 500 ms and, after 5 s without a beat, writes how long the window has not answered and what the last
+  step before it was, then again every 10 s while it lasts, and once when it answers again. The next freeze of this
+  kind names itself, in the field, without a debugger. The log holds no audio, no track names and nothing personal.
+
 ## 7. DJ-specific notes
 
 - An ASIO driver usually serves one program. With DJ software on the same interface, the standalone app needs the

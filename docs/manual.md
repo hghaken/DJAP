@@ -1614,6 +1614,23 @@ windows' places (`PluginSpectrum`, `PluginSetup`, ...), its tooltips and update 
 the program's `%APPDATA%\DJAP\DJAP.ini`; after that the program and the plug-in never change each other's file.
 Edit it only while the DJ software is closed.
 
+### 13.1 The log
+
+Beside the settings file DJAP keeps a small log, so something that went wrong can be looked at afterwards - also
+hours later, at home, after an evening out:
+
+- `DJAP-log.txt` - the program,
+- `DJAP-Plugin-log.txt` - the plug-in in your DJ software.
+
+Both are plain text and can be opened while DJAP runs. A line holds the date, the time to the millisecond and what
+happened: DJAP or the plug-in starting (with its version and which program loaded it), a window opening or closing,
+what the status bar told you, and an update check. It holds nothing about your music and no personal data. When a
+file passes one megabyte it is renamed to `...-log.txt.old` and started again, so it cannot grow without end.
+
+The log also watches the window: when the window's thread stops answering for five seconds - the state in which
+Windows draws a window pale and says "not responding" - a line says so, how long it lasted and what the last step
+before it was. That line is what to send on when DJAP ever freezes.
+
 ## 14. Troubleshooting
 
 | Problem | What to do |
@@ -1637,7 +1654,8 @@ Edit it only while the DJ software is closed.
 | **The update failed** | The Setup window says why; `%TEMP%\DJAP-update\setup.log` has the setup's log. The setup can always be downloaded from the GitHub page and run by hand. |
 | **The DJ software does not list the plug-in** | Was "VST® plug-in for DJ software" chosen in the setup, in an installation for all users? Is `C:\Program Files\Common Files\VST3\DJAP\DJAP.vst3` there? Let the DJ software scan its plug-ins again and restart it. The DJ software must be 64-bit. |
 | **The plug-in's sound list lacks my own sounds or presets** | The plug-in has its own settings (`%APPDATA%\DJAP\DJAP-Plugin.ini`, from 0.1.390 on): sounds and presets made in the program after that are not in it - make them in the plug-in's Sound window too. Another plug-in's new ones appear when the Sound window is opened (click Edit... once) or the plug-in is loaded again. |
-| **DJAP closed unexpectedly** | Start `DJAP.exe --diag <file.txt>` from a command prompt; when it happens again, the file holds a report that helps to find the cause. |
+| **DJAP closed unexpectedly** | The log (13.1) holds the last steps before it. For more, start `DJAP.exe --diag <file.txt>` from a command prompt; when it happens again, the file holds a report that helps to find the cause. |
+| **DJAP froze - "not responding", no window** | Look in the log (13.1): `DJAP-Plugin-log.txt` for the plug-in in your DJ software, `DJAP-log.txt` for the program. A line starting with `!!` says how long the window did not answer and what the last step before it was. From 0.1.510 on, an update check that cannot reach the internet - a venue network without a connection - no longer holds the window when it closes. |
 
 ## 15. Glossary
 

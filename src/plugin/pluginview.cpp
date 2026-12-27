@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pluginview.h"
 
+#include "applog.h"
 #include "meterview.h"
 #include "placement.h"
 #include "plugin.h"
@@ -313,12 +314,17 @@ void PluginView::registerClasses(HINSTANCE instance) {
     SetupWindow::setModule(instance);    // the Setup window
     SoundWindow::setModule(instance);    // the Sound window
     if (!g_updater) g_updater = std::make_unique<Updater>();
+    // watch this thread: a window that stops answering leaves a line in the log saying how long and after what
+    applog::watchGui(true);
     INITCOMMONCONTROLSEX icc{sizeof icc, ICC_BAR_CLASSES | ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES};
     InitCommonControlsEx(&icc);
 }
 
 void PluginView::unregisterClasses() {
-    g_updater.reset(); // waits for a check still running (its thread must not outlive the DLL)
+    applog::write("the last window of this DLL is closing");
+    applog::watchGui(false); // no window to watch, and the thread must not outlive the DLL
+    g_updater.reset(); // gives a check still running up (its thread must not outlive the DLL): Updater::cancel
+                       // breaks the network call off, so this never waits for a dead network
     closePlaces();
     AboutWindow::unregisterClass();
     AnalysisWindow::unregisterClass();
@@ -339,6 +345,7 @@ tresult PLUGIN_API PluginView::attached(void* parent, FIDString type) {
     if (isPlatformTypeSupported(type) != kResultTrue || !parent || !plugin_ || attached_) return kResultFalse;
     if (g_views++ == 0) registerClasses(ghInst);
     attached_ = true;
+    applog::write("window of deck " + std::to_string(plugin_->slot()) + " opened by the host");
     opener_ = GetForegroundWindow(); // where the user clicked to open it: the DJ program's window (followFrame)
     Tooltips::setEnabled(plugin_->tooltips()); // the program's Setup switch
     openPlaces(plugin_->iniFile());            // the windows' remembered places
@@ -424,6 +431,7 @@ LRESULT PluginView::handle(UINT msg, WPARAM wp, LPARAM lp) {
     }
     switch (msg) {
     case WM_TIMER:
+        applog::beat(); // the window thread is alive (applog's watchdog notices when this stops)
         followFrame();
         if (dirty_) fill();
         meters();
