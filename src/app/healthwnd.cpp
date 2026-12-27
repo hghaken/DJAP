@@ -18,7 +18,7 @@ namespace {
 
 const wchar_t* const kClass = L"APHealthWindow";
 const wchar_t* const kGraphClass = L"APHealthGraph";
-enum Id { idSpan = 10, idReset, idGraph, idProbe };
+enum Id { idSpan = 10, idReset, idGraph, idProbe, idReport };
 
 // the meter panel's palette (meterview.cpp)
 const COLORREF kBack = RGB(28, 30, 33), kGrid = RGB(62, 66, 72), kText = RGB(214, 218, 224), kDim = RGB(120, 126, 134),
@@ -158,7 +158,7 @@ LRESULT CALLBACK HealthWindow::proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     const LRESULT r = w->handle(msg, wp, lp);
     if (msg == WM_NCDESTROY) {
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, 0);
-        w->hwnd_ = w->state_ = w->counters_ = w->span_ = w->reset_ = w->graph_ = w->probe_ = nullptr;
+        w->hwnd_ = w->state_ = w->counters_ = w->span_ = w->reset_ = w->graph_ = w->probe_ = w->report_ = nullptr;
         w->stateShown_.clear();
         w->countersShown_.clear();
         w->stateLines_ = 1;
@@ -203,6 +203,8 @@ LRESULT HealthWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
             if (source_.setProbe) source_.setProbe(SendMessageW(probe_, BM_GETCHECK, 0, 0) == BST_CHECKED);
         } else if (LOWORD(wp) == idReset && HIWORD(wp) == BN_CLICKED) {
             if (source_.reset) source_.reset();
+        } else if (LOWORD(wp) == idReport && HIWORD(wp) == BN_CLICKED) {
+            if (source_.report) source_.report(hwnd_); // gathers on a thread of its own; the box comes when it is in
         } else if (LOWORD(wp) == idSpan && HIWORD(wp) == CBN_SELCHANGE) {
             const LRESULT i = SendMessageW(span_, CB_GETCURSEL, 0, 0);
             if (i >= 0 && i < static_cast<LRESULT>(std::size(kSpans))) spanSeconds_ = kSpans[i].seconds;
@@ -250,9 +252,11 @@ void HealthWindow::create() {
     span_ = make(WC_COMBOBOXW, L"", CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, idSpan);
     reset_ = make(L"BUTTON", L"Reset counters", BS_OWNERDRAW | WS_TABSTOP, idReset);
     probe_ = make(L"BUTTON", L"Measure Windows' latency", BS_AUTOCHECKBOX | WS_TABSTOP, idProbe);
+    report_ = make(L"BUTTON", L"System report...", BS_OWNERDRAW | WS_TABSTOP, idReport);
     SendMessageW(probe_, BM_SETCHECK, source_.probeOn && source_.probeOn() ? BST_CHECKED : BST_UNCHECKED, 0);
     graph_ = make(kGraphClass, L"", 0, idGraph, this);
     theme::makeButton(reset_);
+    theme::makeButton(report_);
     theme::makeCombo(span_);
     for (const SpanChoice& s : kSpans) SendMessageW(span_, CB_ADDSTRING, 0, reinterpret_cast<LPARAM>(s.name));
     for (int i = 0; i < static_cast<int>(std::size(kSpans)); ++i)
@@ -270,6 +274,10 @@ void HealthWindow::create() {
                          L"overloads: reported by the ASIO driver.");
     tips_.add(span_, L"The time the graphs show. DJAP keeps the last hour, also while this window is closed.");
     tips_.add(reset_, L"Sets the counters back to zero. The graphs keep what they show.");
+    tips_.add(report_, L"Writes everything about this computer and this run into one text file beside the settings "
+                       L"file: the version, Windows, the route that runs, the counters, the seconds that had "
+                       L"something, every audio device, the end of the log and the settings. Send that file when "
+                       L"something went wrong.");
     tips_.add(probe_, L"Measures how fast Windows wakes a waiting thread: 1000 times a second, well under 0.1 % of one "
                       L"core, below the audio's priority (it can never push the audio aside). Off: the Windows latency "
                       L"line stays empty.");
@@ -289,7 +297,8 @@ void HealthWindow::setFonts() {
     LOGFONTW lf = ncm.lfMessageFont;
     lf.lfHeight = lf.lfHeight * 9 / 10;
     small_ = CreateFontIndirectW(&lf);
-    for (HWND h : {state_, counters_, span_, reset_, probe_}) SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
+    for (HWND h : {state_, counters_, span_, reset_, probe_, report_})
+        SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 }
 
 void HealthWindow::layout() {
@@ -317,7 +326,8 @@ void HealthWindow::layout() {
     MoveWindow(span_, m + W - bw - g - spanW, y, spanW, px(200), TRUE);
     MoveWindow(reset_, m + W - bw, y, bw, h, TRUE);
     MoveWindow(probe_, m + W - bw - g - spanW, y + h + g, spanW + g + bw, lh + px(4), TRUE);
-    y += std::max(3 * lh, h + g + lh + px(4)) + g;
+    MoveWindow(report_, m + W - bw - g - spanW, y + h + g + lh + px(4) + g, spanW + g + bw, h, TRUE);
+    y += std::max(3 * lh, h + g + lh + px(4) + g + h) + g;
     MoveWindow(graph_, m, y, W, std::max(0, static_cast<int>(rc.bottom) - y - m), TRUE);
     InvalidateRect(hwnd_, nullptr, TRUE);
 }

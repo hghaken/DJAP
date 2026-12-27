@@ -14,8 +14,10 @@
 #include <windowsx.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
 #include <iterator>
 #include <string>
 
@@ -122,7 +124,8 @@ MainWindow::MainWindow(Settings& settings, std::filesystem::path iniFile, AudioI
       }),
       healthWindow_(healthHistory_,
                     {[this] { return audioWindow_.healthState(); }, [this] { return audioWindow_.healthCounters(); },
-                     [this] { audio_.resetHealth(); }, [this] { return settings_.decks; },
+                     [this] { audio_.resetHealth(); }, [this](HWND owner) { startReport(owner); },
+                     [this] { return settings_.decks; },
                      [this] { return settings_.latencyProbe; },
                      [this](bool on) {
                          settings_.latencyProbe = on;
@@ -954,6 +957,105 @@ void MainWindow::sampleHealth() {
     }
     healthHistory_.add(r, seconds);
     healthWindow_.refresh();
+    tickReport(); // a report asked for: write it once its device lists are in
+}
+
+// ---- System report... (sysreport.h) ----
+
+// Reading the device lists of every API takes a few hundred milliseconds each, so a thread does it; the file is
+// written in tickReport when they are in. Nothing slow on the window thread (design 6.2).
+void MainWindow::startReport(HWND owner) {
+    if (reportDevices_.valid()) return; // one at a time
+    reportOwner_ = owner ? owner : hwnd_;
+    applog::write("a system report was asked for");
+    reportDevices_ = std::async(std::launch::async, [] {
+        std::vector<ReportApi> apis;
+#if AP_HAVE_ASIO
+        ReportApi asio;
+        asio.name = "ASIO drivers (read from the registry; no driver is opened)";
+        for (const AsioDriverEntry& d : AsioHost::drivers()) asio.in.push_back({d.name, false, toUtf8(d.path)});
+        apis.push_back(asio);
+#endif
+        for (AudioApi api : {AudioApi::Wasapi, AudioApi::DirectSound, AudioApi::Mme}) {
+            ReportApi a;
+            a.name = apiName(api);
+            std::vector<SysDevice> ins, outs;
+            std::string err;
+            if (!SysAudio::devices(api, ins, outs, err)) {
+                a.error = err.empty() ? "the devices could not be read" : err;
+                apis.push_back(a);
+                continue;
+            }
+            for (const SysDevice& d : ins) {
+                std::string note;
+                if (api == AudioApi::Wasapi) {
+                    const SysAudio::EnginePeriods p = SysAudio::inputPeriods(d.name);
+                    char b[200];
+                    if (p.known)
+                        std::snprintf(b, sizeof b,
+                                      "shared periods at %u Hz: default %u, step %u, shortest %u, longest %u frames "
+                                      "(%.2f .. %.2f ms)",
+                                      p.rate, p.defaultFrames, p.stepFrames, p.minFrames, p.maxFrames,
+                                      1000.0 * p.minFrames / p.rate, 1000.0 * p.maxFrames / p.rate);
+                    else
+                        std::snprintf(b, sizeof b, "shared periods: not given (no low-latency mode)");
+                    note = b;
+                }
+                a.in.push_back({d.name, d.isDefault, note});
+            }
+            for (const SysDevice& d : outs) a.out.push_back({d.name, d.isDefault, {}});
+            apis.push_back(a);
+        }
+        return apis;
+    });
+}
+
+void MainWindow::tickReport() {
+    if (!reportDevices_.valid() || reportDevices_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+        return;
+    ReportInput in;
+    in.apis = reportDevices_.get();
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char when[64], stamp[32];
+    std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                  t.wSecond);
+    std::snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                  t.wSecond);
+    in.madeAt = when;
+    in.version = AP_VERSION_STRING;
+    in.who = "program";
+    in.windows = windowsVersion();
+    in.computer = computerDescription();
+    const std::filesystem::path& ini = ini_; // the file in use, so a test run writes beside its own
+    in.settingsFile = ini.string();
+    in.logFile = applog::isOpen() ? applog::file().string() : std::string();
+    in.state = audioWindow_.healthState();
+    in.counters = audioWindow_.healthCounters();
+    in.history = historyLines(healthHistory_);
+    if (!in.logFile.empty()) in.logTail = tailOf(applog::file(), 400);
+    in.settingsText = textOf(ini, 512 * 1024);
+    const std::filesystem::path file = reportFile(ini, stamp);
+    const std::string text = systemReport(in);
+    HWND owner = reportOwner_ ? reportOwner_ : hwnd_;
+    reportOwner_ = nullptr;
+    std::ofstream out(file, std::ios::binary);
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    if (!out) {
+        applog::write("the system report could not be written: " + file.string());
+        placement::messageBox(owner, L"The report could not be written. Is the folder full or read-only?",
+                              L"System report", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    out.close();
+    applog::write("system report written: " + file.string());
+    const std::wstring message = L"The report is written:\n\n" + file.wstring() +
+                                 L"\n\nIt holds this computer's audio devices, what DJAP did and its settings. "
+                                 L"Send this file when something went wrong.\n\nShall I show it in Explorer?";
+    if (placement::messageBox(owner, message.c_str(), L"System report", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+        const std::wstring arg = L"/select,\"" + file.wstring() + L"\"";
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+    }
 }
 
 void MainWindow::fillHealthDemo() {

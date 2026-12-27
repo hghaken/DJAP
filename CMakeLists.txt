@@ -93,7 +93,7 @@ target_link_libraries(miniaudio PUBLIC ole32 winmm)
 
 # ---- Shared by the GUI and the command line: settings location, text conversion, audio devices ----
 add_library(apapp STATIC src/app/appstate.cpp src/app/mediafile.cpp src/app/sysaudio.cpp src/app/latencyprobe.cpp
-                        src/app/applog.cpp)
+                        src/app/applog.cpp src/app/sysreport.cpp)
 target_include_directories(apapp PUBLIC src/app "${CMAKE_BINARY_DIR}/generated")
 ap_own(apapp)
 target_link_libraries(apapp PUBLIC apcore miniaudio shell32 ole32 mfplat mfreadwrite mfuuid)
@@ -173,6 +173,11 @@ add_executable(placement_test tests/app/placement_test.cpp src/app/placement.cpp
 target_include_directories(placement_test PRIVATE tests)
 ap_own(placement_test)
 target_link_libraries(placement_test PRIVATE apapp comctl32 user32)
+# the system report: its whole layout, which seconds of the history it prints, the end of a file
+add_executable(sysreport_test tests/app/sysreport_test.cpp)
+target_include_directories(sysreport_test PRIVATE tests)
+ap_own(sysreport_test)
+target_link_libraries(sysreport_test PRIVATE apapp)
 # the log beside the settings file and its watchdog on the window thread
 add_executable(applog_test tests/app/applog_test.cpp)
 target_include_directories(applog_test PRIVATE tests)

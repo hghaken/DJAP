@@ -6,12 +6,18 @@
 #include "placement.h"
 #include "plugin.h"
 #include "pluginids.h"
+#include "applog.h"
 #include "resource.h"
+#include "sysreport.h"
+#include "version.h"
 
 #include <commctrl.h>
+#include <shellapi.h>
 
 #include <cmath>
+#include <fstream>
 #include <iterator>
+#include <string>
 
 namespace ap::plugin {
 
@@ -20,7 +26,7 @@ namespace {
 const wchar_t* const kClass = L"DJAPPluginSetup";
 HINSTANCE g_module = nullptr;
 bool g_registered = false;
-enum Id { idLook = 1, idOversampling, idTooltips, idUpdates, idClose, idLink, idFactory };
+enum Id { idLook = 1, idOversampling, idTooltips, idUpdates, idClose, idLink, idFactory, idReport };
 
 } // namespace
 
@@ -51,7 +57,7 @@ void SetupWindow::show(HWND owner) {
         const DWORD style = WS_CAPTION | WS_SYSMENU | WS_CLIPCHILDREN;
         dpi_ = owner ? GetDpiForWindow(owner) : 96;
         if (dpi_ == 0) dpi_ = 96;
-        RECT r{0, 0, px(540), px(302)};
+        RECT r{0, 0, px(540), px(336)};
         AdjustWindowRectExForDpi(&r, style, FALSE, 0, dpi_);
         hwnd_ = CreateWindowExW(WS_EX_CONTROLPARENT, kClass, L"Setup (DJAP plug-in)", style, CW_USEDEFAULT, CW_USEDEFAULT,
                                 r.right - r.left, r.bottom - r.top, owner, nullptr, g_module, this);
@@ -126,11 +132,17 @@ void SetupWindow::create() {
     HWND factoryText = make(L"STATIC", L"Every loudness preset, EQ and sound back as shipped; your own ones are deleted "
                                        L"(asks first)",
                             SS_LEFT, 0, 154, 170, 372, 36);
+    // the plug-in has no Health window: this is its snapshot to send (client, 2026-12-27)
+    report_ = make(L"BUTTON", L"System report...", BS_OWNERDRAW | WS_TABSTOP, idReport, 14, 206, 130, 28);
+    HWND reportText = make(L"STATIC", L"Writes what this computer and this plug-in are doing into one text file, with "
+                                      L"the log, to send when something went wrong",
+                           SS_LEFT, 0, 154, 204, 372, 36);
     make(L"STATIC",
          L"The audio devices are the DJ software's. These settings, sounds and presets are the plug-in's own, apart "
          L"from the DJAP program's.",
-         SS_LEFT, 0, 14, 214, 512, 44);
-    close_ = make(L"BUTTON", L"Close", BS_OWNERDRAW | WS_TABSTOP, idClose, 440, 264, 86, 28);
+         SS_LEFT, 0, 14, 248, 512, 44);
+    close_ = make(L"BUTTON", L"Close", BS_OWNERDRAW | WS_TABSTOP, idClose, 440, 298, 86, 28);
+    theme::makeButton(report_);
     theme::makeButton(factory_);
     theme::makeButton(close_);
     theme::makeCombo(look_);
@@ -170,6 +182,11 @@ void SetupWindow::create() {
                                 L"every DJAP plug-in open in the DJ software. Look-ahead, oversampling, volume, Mono and "
                                 L"Bypass stay, and the DJAP program keeps its own settings. A copy of the plug-in's "
                                 L"settings file as it was is kept next to it.";
+    const wchar_t* reportTip = L"Writes one text file beside the plug-in's settings: the version, Windows and this "
+                               L"computer, what the DJ software gives the plug-in, the end of the log and the "
+                               L"settings. Send that file when something went wrong.";
+    tips_.add(report_, reportTip);
+    tips_.add(reportText, reportTip);
     tips_.add(factory_, factoryTip);
     tips_.add(factoryText, factoryTip);
 }
@@ -192,6 +209,69 @@ void SetupWindow::refresh() {
 
 // Factory reset...: the plug-in says what goes, which open plug-ins change sound and what stays; reset only after a yes
 // (No is the default button), then where the copy of the old settings is.
+// System report... (sysreport.h): the plug-in has no Health window - the DJ software owns the audio - so what it can
+// say is what the host gives it, its own settings file and the log. No device lists: this DLL does not read devices.
+void SetupWindow::writeReport() {
+    if (!plugin_) return;
+    ReportInput in;
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    char when[64], stamp[32];
+    std::snprintf(when, sizeof when, "%04d-%02d-%02d %02d:%02d:%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                  t.wSecond);
+    std::snprintf(stamp, sizeof stamp, "%04d%02d%02d-%02d%02d%02d", t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute,
+                  t.wSecond);
+    in.madeAt = when;
+    in.version = AP_VERSION_STRING;
+    in.who = "plug-in";
+    in.windows = windowsVersion();
+    in.computer = computerDescription();
+    const std::filesystem::path ini = plugin_->iniFile();
+    in.settingsFile = ini.string();
+    in.logFile = applog::isOpen() ? applog::file().string() : std::string();
+    // what runs: this instance, as the DJ software set it up
+    wchar_t host[MAX_PATH] = L"";
+    GetModuleFileNameW(nullptr, host, MAX_PATH);
+    std::wstring state = L"Loaded by: " + std::wstring(host);
+    wchar_t line[400];
+    swprintf(line, 400, L"\nInstance %d of %zu open in this process; the plug-ins are %s", plugin_->slot(),
+             Plugin::slotsInUse().size(), plugin_->linked() ? L"linked" : L"apart");
+    state += line;
+    swprintf(line, 400, L"\nSample rate %.0f Hz   look-ahead %.1f ms   oversampling %.0fx   %s",
+             plugin_->sampleRate(), plugin_->plainOf(kLookId), plugin_->plainOf(kOversamplingId),
+             plugin_->active() ? L"processing" : L"not processing");
+    state += line;
+    const std::string sound = plugin_->soundName();
+    state += L"\nSound: ";
+    for (char ch : (sound.empty() ? std::string("(other)") : sound)) state += static_cast<wchar_t>(ch & 0xFF);
+    in.state = state;
+    in.counters = L"The DJ software owns the audio: the plug-in counts no periods, dropouts or driver resyncs. For "
+                  L"those, make a report from the DJAP program.";
+    in.notes.push_back("the audio devices were not read: this is the plug-in, and the DJ software owns the audio");
+    if (!in.logFile.empty()) in.logTail = tailOf(applog::file(), 400);
+    in.settingsText = textOf(ini, 512 * 1024);
+    const std::filesystem::path file = reportFile(ini, stamp);
+    const std::string text = systemReport(in);
+    std::ofstream out(file, std::ios::binary);
+    out.write(text.data(), static_cast<std::streamsize>(text.size()));
+    if (!out) {
+        applog::write("the system report could not be written: " + file.string());
+        placement::messageBox(hwnd_, L"The report could not be written. Is the folder full or read-only?",
+                              L"System report", MB_OK | MB_ICONWARNING);
+        return;
+    }
+    out.close();
+    applog::write("system report written: " + file.string());
+    const std::wstring message = L"The report is written:\n\n" + file.wstring() +
+                                 L"\n\nIt holds this computer, what the DJ software gives the plug-in, the end of "
+                                 L"the log and the plug-in's settings. Send this file when something went "
+                                 L"wrong.\n\nShall I show it in Explorer?";
+    if (placement::messageBox(hwnd_, message.c_str(), L"System report", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+        const std::wstring arg = L"/select,\"" + file.wstring() + L"\"";
+        ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+    }
+}
+
 void SetupWindow::factoryReset() {
     const std::wstring q = plugin_->factoryResetQuestion();
     const HWND self = hwnd_;
@@ -225,6 +305,8 @@ void SetupWindow::command(int id, int code) {
         const bool updates = SendMessageW(updates_, BM_GETCHECK, 0, 0) == BST_CHECKED;
         plugin_->setSwitches(tips, updates);
         Tooltips::setEnabled(tips); // every window of this DLL, at once
+    } else if (id == idReport && code == BN_CLICKED) {
+        writeReport();
     } else if (id == idFactory && code == BN_CLICKED) { // (an owner-drawn button also sends its focus changes)
         factoryReset();
     } else if (id == idClose && code == BN_CLICKED) {

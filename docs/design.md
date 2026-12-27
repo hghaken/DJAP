@@ -581,6 +581,20 @@ Two rules keep it that way:
   step before it was, then again every 10 s while it lasts, and once when it answers again. The next freeze of this
   kind names itself, in the field, without a debugger. The log holds no audio, no track names and nothing personal.
 
+### 6.3 One file to send: the system report (2026-12-27)
+
+The log says what DJAP did; it does not say what it ran on. The Health window's **System report...** (and, in the
+plug-in, its Setup window's - the plug-in has no Health window because the host owns the audio) writes one text
+file beside the settings file: version, Windows, the computer, the route, the counters, the seconds of the last
+hour that had something, every audio device on the machine, the end of the log and the settings file.
+
+`src/app/sysreport.*` holds the layout as a pure function of a `ReportInput`, so `sysreport_test` checks every
+section, the order, what "not known" looks like, which seconds are worth printing and where the file goes, without
+any audio or any device. Only `windowsVersion()` and `computerDescription()` read the machine. The device lists
+take a few hundred milliseconds per API, so the program reads them on a thread of its own and writes the file from
+its one-second tick: nothing slow on the window thread (6.2). No driver is opened - the ASIO list comes from the
+registry - so a report may be made while a set runs.
+
 ## 7. DJ-specific notes
 
 - An ASIO driver usually serves one program. With DJ software on the same interface, the standalone app needs the

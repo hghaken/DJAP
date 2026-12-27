@@ -1631,10 +1631,33 @@ The log also watches the window: when the window's thread stops answering for fi
 Windows draws a window pale and says "not responding" - a line says so, how long it lasted and what the last step
 before it was. That line is what to send on when DJAP ever freezes.
 
+### 13.2 The system report
+
+The log says what DJAP did; the report says what it did it *on*. **System report...** writes everything about this
+computer and this run into one text file, next to the settings file, named after the moment it was made
+(`DJAP-report-20261227-140311.txt`, or `DJAP-Plugin-report-...` for the plug-in). DJAP then offers to show it in
+Explorer, so it can be attached to a message straight away. It is the one file to send when something went wrong.
+
+- In the **program**: the Health window (right-click the main window or the icon in the notification area ->
+  *Health*), beside *Reset counters*.
+- In the **plug-in**: its Setup window (right-click the plug-in's window -> *Setup...*). The plug-in has no Health
+  window, because your DJ software owns the audio there.
+
+In it: DJAP's version, your Windows edition and build, the processor and the memory, the route that runs, the
+health counters, the seconds of the last hour in which something happened (a late period, a dropout, a driver
+resync, an underrun), every ASIO driver and every WASAPI, DirectSound and MME device on the computer with the
+periods Windows allows, the end of the log, and the settings file as it is. No driver is opened to make it, so it
+is safe during a set. It holds no personal data beyond the folder names in those paths and your device names, and
+nothing about your music - read it through before sending it on if you would rather not share those.
+
+The plug-in's report leaves the device lists out: it never reads devices. For those, make a report from the DJAP
+program on the same computer.
+
 ## 14. Troubleshooting
 
 | Problem | What to do |
 |---|---|
+| **Something went wrong and you want it looked at** | *System report...* - in the Health window of the program, or in the plug-in's Setup window (13.2). One text file with the computer, the route, the counters and the end of the log. Send that file. |
 | **The sound stops when a Bluetooth headset goes away** | Choose a **Fallback 1 output** in the Setup window (5.1), and if you like a **Fallback 2 output** for when that one is not there either: after *Try again for* the sound goes there, and back when the headset returns. Windows' default output cannot be the fallback when that is the virtual cable DJAP listens to. |
 | **No sound** | Is the audio started (Setup window)? Are the right input and output pairs or devices chosen? Is a deck on *(none)*? Do the In bars move? If In moves and Out does not, check the output route and the amplifier. |
 | **"Open driver" fails** | Another program (DJ software) may hold the ASIO driver. Close it or use another interface. Check that the interface is connected and its driver installed. |

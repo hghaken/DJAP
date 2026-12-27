@@ -21,6 +21,7 @@ public:
     struct Source {
         std::function<std::wstring()> state, counters; // the texts: what runs, the counters
         std::function<void()> reset;                   // Reset counters
+        std::function<void(HWND)> report;              // System report...: writes the file and says where it is
         std::function<int()> decks;                    // 1 or 2: the graphs' names of the lines
         std::function<bool()> probeOn;                 // the Windows latency probe: runs, and its switch
         std::function<void(bool)> setProbe;
@@ -48,7 +49,7 @@ private:
     const HealthHistory& history_;
     Source source_;
     HWND hwnd_ = nullptr, state_ = nullptr, counters_ = nullptr, span_ = nullptr, reset_ = nullptr, graph_ = nullptr,
-         probe_ = nullptr;
+         probe_ = nullptr, report_ = nullptr;
     HFONT font_ = nullptr, small_ = nullptr;
     UINT dpi_ = 96;
     int spanSeconds_ = 600;

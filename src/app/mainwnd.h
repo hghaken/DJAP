@@ -18,6 +18,7 @@
 #include "settings.h"
 #include "soundwnd.h"
 #include "spectrumwnd.h"
+#include "sysreport.h"
 #include "theme.h"
 #include "tooltips.h"
 #include "tray.h"
@@ -29,6 +30,7 @@
 #include <windows.h>
 
 #include <filesystem>
+#include <future>
 
 namespace ap {
 
@@ -89,6 +91,8 @@ private:
     void checkForUpdate();          // asks GitHub (the daily check, or Check now)
     void installUpdate();           // Install update: download, check, start the setup, end the program
     void updateEvent(WPARAM what);  // a check (0) or a download (1) of the updater ended
+    void startReport(HWND owner); // the Health window's System report...
+    void tickReport();            // from the timer: the devices are in, write the file and say where it is
     void save();
     int px(double x) const { return static_cast<int>(x * dpi_ / 96.0 + 0.5); }
     // where layout() puts the meter panels: under the title row and the preset row (the bass sliders moved to the
@@ -114,6 +118,9 @@ private:
     SoundWindow soundWindow_; // a deck's Edit button: its sound's loudness preset and EQ
     AudioWindow audioWindow_;
     HealthHistory healthHistory_; // a point per second, also while the Health window is closed
+    // System report...: the device lists are read on a thread of its own, the file written when they are in
+    std::future<std::vector<ReportApi>> reportDevices_;
+    HWND reportOwner_ = nullptr;
     HealthWindow healthWindow_;
     LatencyProbe latencyProbe_; // the Health window's Windows latency (Settings::latencyProbe)
     ULONGLONG healthLast_ = 0;
