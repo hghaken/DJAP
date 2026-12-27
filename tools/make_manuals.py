@@ -1,5 +1,6 @@
-# Builds the PDF versions of the manuals: docs/manual.md -> docs/DJAP-Manual.pdf and docs/technical.md ->
-# docs/DJAP-Technical-Manual.pdf. Markdown -> HTML (markdown-it-py, with GitHub-style heading anchors so the contents
+# Builds the PDF versions of the documents: docs/manual.md -> docs/DJAP-Manual.pdf, docs/technical.md ->
+# docs/DJAP-Technical-Manual.pdf and docs/virtualdj.md -> docs/DJAP-VirtualDJ-Guide.pdf (MANUALS below: a new
+# document is one line there). Markdown -> HTML (markdown-it-py, with GitHub-style heading anchors so the contents
 # links work) -> PDF with headless Chrome or Edge (a throwaway profile; the user's own browser profile is not used).
 # Each PDF starts with a cover page: the logo (assets/logo.png), the title and what the manual covers. Every other
 # page has a header with a small logo and a footer with the PDF's date and version on the left and the page number
@@ -23,7 +24,9 @@ LOGO = "../assets/logo.png"  # relative to docs/, where the page is printed
 MANUALS = [("manual.md", "DJAP-Manual.pdf", "DJAP user manual",
             "Installing, connecting and using DJAP: every window, control and setting"),
            ("technical.md", "DJAP-Technical-Manual.pdf", "DJAP technical manual",
-            "How the audio processing works: every stage, its formulas, measurements and sources")]
+            "How the audio processing works: every stage, its formulas, measurements and sources"),
+           ("virtualdj.md", "DJAP-VirtualDJ-Guide.pdf", "DJAP in VirtualDJ",
+            "Running DJAP with VirtualDJ: where to put it, how it switches itself on, and what each of them keeps")]
 
 CSS = """
 @page { size: A4; margin: 20mm 15mm 17mm 15mm;

@@ -34,8 +34,11 @@ Technologies GmbH.
   setting, loudness presets and EQs, the command line, troubleshooting.
 - [Technical manual](docs/technical.md) ([PDF](docs/DJAP-Technical-Manual.pdf)) - how each part of the audio
   processing works, with formulas, measurements, tests and the sources (standards and papers) with links.
+- [DJAP in VirtualDJ](docs/virtualdj.md) ([PDF](docs/DJAP-VirtualDJ-Guide.pdf)) - the plug-in in that one DJ
+  program: on the decks rather than the master, one line that switches both on at the start, and what each of them
+  keeps.
 
-The setup installs both PDFs with Start menu entries. `python -I tools\make_manuals.py` rebuilds the PDFs from the
+The setup installs the two manuals' PDFs with Start menu entries. `python -I tools\make_manuals.py` rebuilds the PDFs from the
 Markdown (markdown-it-py and Chrome or Edge).
 
 ## What it does
@@ -190,8 +193,8 @@ which renders synthetic songs through every loudness preset and checks the resul
 - `assets/` - the program icon (`DJAP.ico`, `icon-256.png`) and the wide logo of the About window (`logo.png`),
   drawn by `tools/make_icon.py`
 - `docs/design.md` - the design: every parameter with its unit, range, default and reason
-- `docs/manual.md`, `docs/technical.md` - the user and technical manuals (and their PDFs); `docs/images/` - the
-  manual's screenshots
+- `docs/manual.md`, `docs/technical.md`, `docs/virtualdj.md` - the user and technical manuals and the VirtualDJ
+  guide (and their PDFs); `docs/images/` - the manual's screenshots
 
 ## Disclaimer
 
@@ -214,6 +217,7 @@ licences are in `THIRD_PARTY.md`; the Steinberg ASIO SDK files a release was bui
 release.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media
-Technologies GmbH. Windows is a trademark of the Microsoft group of companies. Virtual Audio Cable is a registered
+Technologies GmbH. Windows is a trademark of the Microsoft group of companies. VirtualDJ is a trademark of Atomix Productions.
+Virtual Audio Cable is a registered
 trademark of its developer, Eugene Muzychenko; its logo is shown only to identify it. Other names are trademarks of their
 respective owners.
