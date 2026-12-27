@@ -1616,8 +1616,8 @@ Edit it only while the DJ software is closed.
 
 ### 13.1 The log
 
-Beside the settings file DJAP keeps a small log, so something that went wrong can be looked at afterwards - also
-hours later, at home, after an evening out:
+The About window names the file in use, under the settings file. Beside that settings file DJAP keeps a small
+log, so something that went wrong can be looked at afterwards - also hours later, at home, after an evening out:
 
 - `DJAP-log.txt` - the program,
 - `DJAP-Plugin-log.txt` - the plug-in in your DJ software.

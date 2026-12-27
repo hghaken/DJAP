@@ -62,13 +62,14 @@ private:
     double readBeat();      // 0..1: how far the bass now stands over its recent average
     int px(double x) const { return static_cast<int>(x * dpi_ / 96.0 + 0.5); }
 
-    HWND hwnd_ = nullptr, owner_ = nullptr, text_ = nullptr, pathText_ = nullptr, legal_ = nullptr, ok_ = nullptr;
+    HWND hwnd_ = nullptr, owner_ = nullptr, text_ = nullptr, pathText_ = nullptr, logText_ = nullptr,
+         legal_ = nullptr, ok_ = nullptr;
     HWND checkNow_ = nullptr, install_ = nullptr, updateText_ = nullptr, link_ = nullptr, disclaimer_ = nullptr;
     std::function<UpdateView()> view_;
     std::function<void()> checkNowDo_, installDo_;
     HFONT font_ = nullptr;
     UINT dpi_ = 96;
-    std::wstring body_, path_;
+    std::wstring body_, path_, log_; // log_: empty when no log is open (then the line is left out)
     std::wstring updateShown_; // the update line as set (compared whole: a long error was set again at every tick)
     Tooltips tips_;
     // five clicks on the logo: it pulses with deck A's bass for a while; Ctrl+Shift+D: the credits roll over it

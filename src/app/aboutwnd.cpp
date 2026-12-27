@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "aboutwnd.h"
 
+#include "applog.h"
 #include "appstate.h"
 #include "placement.h"
 #include "resource.h"
@@ -28,7 +29,7 @@ namespace {
 
 const wchar_t* const kClass = L"APAboutWindow";
 const int kLogoW = 520, kLogoH = 130; // the wide logo (assets/logo.png, 4:1) at 100 %
-const int kWidth = 560, kHeight = 484;
+const int kWidth = 560, kHeight = 504; // 504: the settings file and the log each on a line of their own
 enum { idCheckNow = 201, idInstall, idLink, idDisclaimer };
 
 // The disclaimer (client, 2026-10-28; the same in substance as the README's and the manuals')
@@ -253,7 +254,7 @@ RECT AboutWindow::badgeRect() const {
     // its own proportions (474 x 443), 80 px high (21 mm at 100 %: the VST guidelines' minimum is 20 x 18.7 mm), at
     // the right edge beside the four licence lines
     const int h = px(80), w = badge_ ? MulDiv(h, static_cast<int>(badge_->GetWidth()), static_cast<int>(badge_->GetHeight())) : 0;
-    const int top = px(20 + kLogoH + 16 + 102);
+    const int top = px(20 + kLogoH + 16 + 122);
     return RECT{px(kWidth - 20) - w, top, px(kWidth - 20), top + h};
 }
 
@@ -271,6 +272,10 @@ void AboutWindow::show(HWND owner, const std::filesystem::path& settingsFile) {
                           L"de-esser, stereo width, EQ and a true-peak limiter per deck, with only the limiter's "
                           L"look-ahead as delay.";
     path_ = L"Settings and own loudness presets and EQs: " + settingsFile.wstring();
+    // the log in use, straight from applog (client, 2026-12-27: he asks for the file after a freeze - it must be
+    // findable without the manual); empty, and the line is left out, when no log is open
+    const std::filesystem::path logFile = applog::file();
+    log_ = applog::isOpen() && !logFile.empty() ? L"Log of what DJAP did: " + logFile.wstring() : std::wstring();
     loadLogo();
     HINSTANCE inst = moduleInstance();
     if (!g_registered) {
@@ -326,6 +331,7 @@ void AboutWindow::create() {
     };
     text_ = label(body_, 0, 0, 74);
     pathText_ = label(path_, SS_PATHELLIPSIS, 80, 18); // one line, shortened in the middle when long
+    if (!log_.empty()) logText_ = label(log_, SS_PATHELLIPSIS, 100, 18); // the same, for the log
     // the copyright, the licence and its "no warranty" (the GPL's "Appropriate Legal Notices"), and Steinberg's
     // attribution beside its logo - ASIO in the program, VST in the plug-in (badgeRect; licence reviews, 2026-10-28)
     legal_ = label(plugin_ ? L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
@@ -336,11 +342,11 @@ void AboutWindow::create() {
                              L"or later (LICENSE.txt), with ABSOLUTELY NO WARRANTY.\n"
                              L"Components: THIRD_PARTY.md. ASIO is a registered trademark\n"
                              L"of Steinberg Media Technologies GmbH.",
-                   0, 104, 72);
+                   0, 124, 72);
     SetWindowPos(legal_, nullptr, 0, 0, w - px(100), px(72), SWP_NOMOVE | SWP_NOZORDER); // (the logo to its right)
     // the updates, as in the Setup window
     auto button = [&](const wchar_t* text, int id, int bx) {
-        HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, bx, top + px(192),
+        HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, bx, top + px(212),
                                  px(110), px(30), hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst, nullptr);
         theme::makeButton(b);
         return b;
@@ -348,11 +354,16 @@ void AboutWindow::create() {
     checkNow_ = button(L"Check now", idCheckNow, x);
     install_ = button(plugin_ ? L"Download" : L"Install update", idInstall, x + px(118));
     updateText_ = CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT | SS_NOPREFIX | SS_NOTIFY,
-                                  x + px(240), top + px(190), w - px(240), px(36), hwnd_, nullptr, inst, nullptr);
+                                  x + px(240), top + px(210), w - px(240), px(36), hwnd_, nullptr, inst, nullptr);
     updateShown_.clear();
     // seventh outside review: the update buttons had no tooltips, and a long message was cut off (now whole in its own)
     tips_.create(hwnd_);
     tips_.setDpi(dpi_);
+    if (logText_)
+        tips_.add(logText_, L"The file in which DJAP writes what it did: starting, windows opening and closing, "
+                            L"messages and update checks, each with its time. Plain text - open it in Notepad, also "
+                            L"while DJAP runs. If DJAP ever freezes or closes by itself, its last lines say what "
+                            L"happened. No music and nothing personal is in it.");
     tips_.add(checkNow_, L"Asks GitHub now whether a newer DJAP is there. Nothing is downloaded or installed.");
     tips_.add(install_, plugin_ ? L"Opens the newer DJAP's page on GitHub in your web browser: download its setup "
                                   L"program there and run it (the plug-in is replaced when the DJ software has let go "
@@ -362,7 +373,7 @@ void AboutWindow::create() {
     // the program's GitHub page (client, 2026-10-28): opens in the default browser
     const std::wstring url = fromUtf8(Updater::kRepo);
     link_ = CreateWindowExW(0, WC_LINK, (L"Source, releases and manuals: <a href=\"" + url + L"\">" + url + L"</a>").c_str(),
-                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | LWS_TRANSPARENT, x, top + px(240), w, px(20), hwnd_,
+                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | LWS_TRANSPARENT, x, top + px(260), w, px(20), hwnd_,
                             reinterpret_cast<HMENU>(static_cast<INT_PTR>(idLink)), inst, nullptr);
     tips_.add(link_, L"Opens DJAP's page on GitHub in your web browser: the source code, every release with its setup "
                      L"program, and the manuals.");
@@ -383,8 +394,8 @@ void AboutWindow::setFonts() {
     ncm.cbSize = sizeof ncm;
     SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof ncm, &ncm, 0, dpi_);
     font_ = CreateFontIndirectW(&ncm.lfMessageFont);
-    for (HWND h : {text_, pathText_, legal_, updateText_, checkNow_, install_, link_, disclaimer_, ok_})
-        SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
+    for (HWND h : {text_, pathText_, logText_, legal_, updateText_, checkNow_, install_, link_, disclaimer_, ok_})
+        if (h) SendMessageW(h, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE); // logText_: only with a log open
 }
 
 void AboutWindow::refresh() {
