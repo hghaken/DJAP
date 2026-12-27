@@ -30,7 +30,7 @@ namespace {
 const wchar_t* const kClass = L"APAboutWindow";
 const int kLogoW = 520, kLogoH = 130; // the wide logo (assets/logo.png, 4:1) at 100 %
 const int kWidth = 560, kHeight = 504; // 504: the settings file and the log each on a line of their own
-enum { idCheckNow = 201, idInstall, idLink, idDisclaimer };
+enum { idCheckNow = 201, idInstall, idLink, idDisclaimer, idSettingsLink, idLogLink };
 
 // The disclaimer (client, 2026-10-28; the same in substance as the README's and the manuals')
 const wchar_t* const kDisclaimer =
@@ -254,7 +254,7 @@ RECT AboutWindow::badgeRect() const {
     // its own proportions (474 x 443), 80 px high (21 mm at 100 %: the VST guidelines' minimum is 20 x 18.7 mm), at
     // the right edge beside the four licence lines
     const int h = px(80), w = badge_ ? MulDiv(h, static_cast<int>(badge_->GetWidth()), static_cast<int>(badge_->GetHeight())) : 0;
-    const int top = px(20 + kLogoH + 16 + 122);
+    const int top = legalY_ ? legalY_ : px(20 + kLogoH + 16 + 122); // where layout() put the licence lines
     return RECT{px(kWidth - 20) - w, top, px(kWidth - 20), top + h};
 }
 
@@ -271,11 +271,16 @@ void AboutWindow::show(HWND owner, const std::filesystem::path& settingsFile) {
                           L"\n\nTwo-deck loudness and dynamics processor for DJs: a leveller, compressor, MB Compressor, "
                           L"de-esser, stereo width, EQ and a true-peak limiter per deck, with only the limiter's "
                           L"look-ahead as delay.";
-    path_ = L"Settings and own loudness presets and EQs: " + settingsFile.wstring();
+    // the two paths are links: a click opens Explorer with the file selected (client, 2026-12-27: "maak twee links
+    // zodat we er direct naar toe springen via file explorer")
+    settingsPath_ = settingsFile.wstring();
+    path_ = L"Settings and own loudness presets and EQs: <a href=\"" + settingsPath_ + L"\">" + settingsPath_ + L"</a>";
     // the log in use, straight from applog (client, 2026-12-27: he asks for the file after a freeze - it must be
     // findable without the manual); empty, and the line is left out, when no log is open
     const std::filesystem::path logFile = applog::file();
-    log_ = applog::isOpen() && !logFile.empty() ? L"Log of what DJAP did: " + logFile.wstring() : std::wstring();
+    logPath_ = applog::isOpen() ? logFile.wstring() : std::wstring();
+    log_ = logPath_.empty() ? std::wstring()
+                            : L"Log of what DJAP did: <a href=\"" + logPath_ + L"\">" + logPath_ + L"</a>";
     loadLogo();
     HINSTANCE inst = moduleInstance();
     if (!g_registered) {
@@ -294,7 +299,7 @@ void AboutWindow::show(HWND owner, const std::filesystem::path& settingsFile) {
                             CW_USEDEFAULT, CW_USEDEFAULT, owner, nullptr, inst, this);
     if (!hwnd_) return;
     // sized for the window's DPI, at its remembered place (or centred on the screen)
-    RECT r{0, 0, px(kWidth), px(kHeight)};
+    RECT r{0, 0, px(kWidth), height_ ? height_ : px(kHeight)}; // the height the lines needed (layout)
     AdjustWindowRectExForDpi(&r, style, FALSE, WS_EX_DLGMODALFRAME, dpi_);
     SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
     refresh();
@@ -330,20 +335,25 @@ void AboutWindow::create() {
                                top + px(y), w, px(h), hwnd_, nullptr, inst, nullptr);
     };
     text_ = label(body_, 0, 0, 74);
-    pathText_ = label(path_, SS_PATHELLIPSIS, 80, 18); // one line, shortened in the middle when long
-    if (!log_.empty()) logText_ = label(log_, SS_PATHELLIPSIS, 100, 18); // the same, for the log
+    // the two paths: links that open Explorer at the file (layout gives them their place and height)
+    auto pathLink = [&](const std::wstring& s, int id) {
+        return CreateWindowExW(0, WC_LINK, s.c_str(), WS_CHILD | WS_VISIBLE | WS_TABSTOP | LWS_TRANSPARENT, x,
+                               top + px(80), w, px(20), hwnd_, reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), inst,
+                               nullptr);
+    };
+    pathText_ = pathLink(path_, idSettingsLink);
+    if (!log_.empty()) logText_ = pathLink(log_, idLogLink);
     // the copyright, the licence and its "no warranty" (the GPL's "Appropriate Legal Notices"), and Steinberg's
     // attribution beside its logo - ASIO in the program, VST in the plug-in (badgeRect; licence reviews, 2026-10-28)
-    legal_ = label(plugin_ ? L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
+    legalText_ = plugin_ ? L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
                              L"or later (LICENSE.txt), with ABSOLUTELY NO WARRANTY.\n"
                              L"Components: THIRD_PARTY.md. VST is a registered trademark\n"
                              L"of Steinberg Media Technologies GmbH."
-                           : L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
+                         : L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
                              L"or later (LICENSE.txt), with ABSOLUTELY NO WARRANTY.\n"
                              L"Components: THIRD_PARTY.md. ASIO is a registered trademark\n"
-                             L"of Steinberg Media Technologies GmbH.",
-                   0, 124, 72);
-    SetWindowPos(legal_, nullptr, 0, 0, w - px(100), px(72), SWP_NOMOVE | SWP_NOZORDER); // (the logo to its right)
+                           L"of Steinberg Media Technologies GmbH.";
+    legal_ = label(legalText_, 0, 124, 72); // layout() gives it its place and height
     // the updates, as in the Setup window
     auto button = [&](const wchar_t* text, int id, int bx) {
         HWND b = CreateWindowExW(0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, bx, top + px(212),
@@ -359,11 +369,15 @@ void AboutWindow::create() {
     // seventh outside review: the update buttons had no tooltips, and a long message was cut off (now whole in its own)
     tips_.create(hwnd_);
     tips_.setDpi(dpi_);
+    tips_.add(pathText_, L"Your settings, your own loudness presets, EQs and sounds, in one text file. A click opens "
+                         L"it in Explorer, the file selected - to copy it, or to keep it safe before you try "
+                         L"something.");
     if (logText_)
         tips_.add(logText_, L"The file in which DJAP writes what it did: starting, windows opening and closing, "
                             L"messages and update checks, each with its time. Plain text - open it in Notepad, also "
                             L"while DJAP runs. If DJAP ever freezes or closes by itself, its last lines say what "
-                            L"happened. No music and nothing personal is in it.");
+                            L"happened. No music and nothing personal is in it. A click opens it in Explorer, the "
+                            L"file selected.");
     tips_.add(checkNow_, L"Asks GitHub now whether a newer DJAP is there. Nothing is downloaded or installed.");
     tips_.add(install_, plugin_ ? L"Opens the newer DJAP's page on GitHub in your web browser: download its setup "
                                   L"program there and run it (the plug-in is replaced when the DJ software has let go "
@@ -387,6 +401,66 @@ void AboutWindow::create() {
     theme::makeButton(disclaimer_);
     tips_.add(disclaimer_, L"Shows the disclaimer: DJAP comes without warranty, you use it at your own risk - mind your "
                            L"hearing and your equipment.");
+}
+
+// Every line under the one before it, measured with the font that really draws it. The window below the logo has no
+// fixed y positions any more: a description that wraps to one line more (client, 2026-12-27: "text overlapt ==>
+// delay"), a longer path, a larger text size in Windows - each just moves what follows down.
+void AboutWindow::layout() {
+    if (!hwnd_ || !font_) return;
+    const int x = px(20), w = px(kWidth - 40), gap = px(10);
+    HDC dc = GetDC(hwnd_);
+    if (!dc) return;
+    HGDIOBJ old = SelectObject(dc, font_);
+    TEXTMETRICW tm{};
+    GetTextMetricsW(dc, &tm);
+    const int lineH = std::max(1, static_cast<int>(tm.tmHeight + tm.tmExternalLeading));
+    auto textHeight = [&](const std::wstring& text, int width) {
+        RECT r{0, 0, std::max(1, width), 0};
+        DrawTextW(dc, text.c_str(), -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_NOPREFIX);
+        return std::max(lineH, static_cast<int>(r.bottom));
+    };
+    int y = px(20 + kLogoH + 16);
+    const int bodyH = textHeight(body_, w);
+    MoveWindow(text_, x, y, w, bodyH, TRUE);
+    y += bodyH + gap;
+    // the two paths are links (SysLink): ask them how high they are at this width - a long path wraps
+    auto linkHeight = [&](HWND link) {
+        SIZE size{};
+        if (SendMessageW(link, LM_GETIDEALSIZE, static_cast<WPARAM>(w), reinterpret_cast<LPARAM>(&size)) && size.cy > 0)
+            return static_cast<int>(size.cy);
+        return lineH;
+    };
+    const int pathH = linkHeight(pathText_);
+    MoveWindow(pathText_, x, y, w, pathH, TRUE);
+    y += pathH + px(2);
+    if (logText_) {
+        const int logH = linkHeight(logText_);
+        MoveWindow(logText_, x, y, w, logH, TRUE);
+        y += logH + px(2);
+    }
+    y += gap;
+    legalY_ = y; // the ASIO / VST logo stands beside these lines (badgeRect)
+    const int legalW = w - px(100), legalH = textHeight(legalText_, legalW);
+    MoveWindow(legal_, x, y, legalW, legalH, TRUE);
+    y += std::max(legalH, px(80)) + gap; // the logo beside it is 80 px high
+    const int bh = px(30);
+    MoveWindow(checkNow_, x, y, px(110), bh, TRUE);
+    MoveWindow(install_, x + px(118), y, px(110), bh, TRUE);
+    MoveWindow(updateText_, x + px(240), y - px(2), w - px(240), px(36), TRUE);
+    y += bh + gap;
+    MoveWindow(link_, x, y, w, lineH + px(4), TRUE);
+    y += lineH + px(4) + px(16);
+    MoveWindow(disclaimer_, x, y, px(110), bh, TRUE);
+    MoveWindow(ok_, px(kWidth - 20 - 96), y, px(96), bh, TRUE);
+    height_ = y + bh + px(20);
+    SelectObject(dc, old);
+    ReleaseDC(hwnd_, dc);
+    // the window was made with the fixed height: give it the one the lines need
+    RECT r{0, 0, px(kWidth), height_};
+    AdjustWindowRectExForDpi(&r, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU, FALSE, WS_EX_DLGMODALFRAME, dpi_);
+    SetWindowPos(hwnd_, nullptr, 0, 0, r.right - r.left, r.bottom - r.top, SWP_NOMOVE | SWP_NOZORDER);
+    InvalidateRect(hwnd_, nullptr, TRUE);
 }
 
 void AboutWindow::setFonts() {
@@ -424,6 +498,7 @@ LRESULT AboutWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         dpi_ = GetDpiForWindow(hwnd_);
         create();
         setFonts();
+        layout();
         return 0;
     case WM_PAINT: {
         PAINTSTRUCT ps;
@@ -463,10 +538,17 @@ LRESULT AboutWindow::handle(UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_NOTIFY: { // the GitHub link: a click or Enter opens it in the default browser
         const NMHDR* h = reinterpret_cast<const NMHDR*>(lp);
-        if (h->idFrom == idLink && (h->code == NM_CLICK || h->code == NM_RETURN)) {
+        if (h->code == NM_CLICK || h->code == NM_RETURN) {
             const NMLINK* l = reinterpret_cast<const NMLINK*>(lp);
-            ShellExecuteW(hwnd_, L"open", l->item.szUrl, nullptr, nullptr, SW_SHOWNORMAL);
-            return 0;
+            if (h->idFrom == idLink) {
+                ShellExecuteW(hwnd_, L"open", l->item.szUrl, nullptr, nullptr, SW_SHOWNORMAL);
+                return 0;
+            }
+            // the settings file and the log: Explorer, with the file selected (placement::revealInExplorer)
+            if (h->idFrom == idSettingsLink || h->idFrom == idLogLink) {
+                placement::revealInExplorer(l->item.szUrl);
+                return 0;
+            }
         }
         break;
     }

@@ -24,6 +24,19 @@ void centreOn(HWND wnd, HWND owner);
 // MessageBoxW, centred on `owner` the same way (a CBT hook moves the box when it is first activated).
 int messageBox(HWND owner, const wchar_t* text, const wchar_t* caption, UINT type);
 
+// Opens the file's folder in Explorer with the file selected; when it is not there (yet), the folder itself. The one
+// rule for every place DJAP names a file the user may want to reach (client, 2026-12-27: "maak twee links zodat we
+// er direct naar toe springen via file explorer").
+void revealInExplorer(const std::wstring& file);
+// What that hands Explorer: `/select,"<file>"` when the file is there, else the folder in quotes. A pure rule, so
+// placement_test checks it without opening a window.
+std::wstring explorerArgument(const std::wstring& file, bool fileIsThere);
+
+// A box that names a file just written: the path in it is a link, and a button does the same - a message box cannot
+// hold a link, so this is a task dialog (comctl32 v6), centred on its owner like messageBox.
+void fileBox(HWND owner, const wchar_t* caption, const wchar_t* instruction, const std::wstring& file,
+             const wchar_t* body);
+
 // The remembered places: the program sets them once, before its first window (its Settings' windows and the
 // function that saves the settings file); the plug-in while a window of its DLL is open, with the prefix "Plugin" -
 // its windows' names in the store (PluginSpectrum, ...), so the program's places stay the program's (client,

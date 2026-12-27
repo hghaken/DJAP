@@ -53,6 +53,10 @@ private:
     LRESULT handle(UINT msg, WPARAM wp, LPARAM lp);
     void create();
     void setFonts();
+    // Places every line under the one before it, from the text as the font really draws it, and gives the window
+    // the height that holds them (client, 2026-12-27: the description wrapped to one line more than the fixed
+    // grid allowed and ran into the settings line). Called after setFonts; no fixed y positions below the logo.
+    void layout();
     void loadLogo();
     void releaseLogo();
     RECT badgeRect() const; // where the ASIO / VST Compatible logo stands (right of the licence lines)
@@ -69,7 +73,11 @@ private:
     std::function<void()> checkNowDo_, installDo_;
     HFONT font_ = nullptr;
     UINT dpi_ = 96;
-    std::wstring body_, path_, log_; // log_: empty when no log is open (then the line is left out)
+    std::wstring body_, path_, log_, legalText_, settingsPath_, logPath_; // the two paths as links open them in
+                                                                         // Explorer, the file selected
+    std::wstring unusedPathNames_; // log_: empty when no log is open (then the line is left out)
+    int legalY_ = 0, height_ = 0; // what layout() worked out: where the licence block (and its logo) starts, and
+                                  // the client height the lines need
     std::wstring updateShown_; // the update line as set (compared whole: a long error was set again at every tick)
     Tooltips tips_;
     // five clicks on the logo: it pulses with deck A's bass for a while; Ctrl+Shift+D: the credits roll over it

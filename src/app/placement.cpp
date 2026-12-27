@@ -2,8 +2,10 @@
 #include "placement.h"
 
 #include <commctrl.h>
+#include <shellapi.h>
 
 #include <algorithm>
+#include <filesystem>
 
 namespace ap::placement {
 namespace {
@@ -166,6 +168,68 @@ int messageBox(HWND owner, const wchar_t* text, const wchar_t* caption, UINT typ
         g_hook = nullptr;
     }
     return result;
+}
+
+std::wstring explorerArgument(const std::wstring& file, bool fileIsThere) {
+    if (fileIsThere) return L"/select,\"" + file + L"\"";
+    return L"\"" + std::filesystem::path(file).parent_path().wstring() + L"\""; // not there (yet): its folder
+}
+
+void revealInExplorer(const std::wstring& file) {
+    if (file.empty()) return;
+    std::error_code ec;
+    const std::wstring arg = explorerArgument(file, std::filesystem::exists(file, ec));
+    ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
+}
+
+namespace {
+
+// The task dialog's own callback: the link in its text, and the box centred on its owner (a task dialog has no CBT
+// hook of ours - it is not a message box).
+HRESULT CALLBACK fileBoxProc(HWND hwnd, UINT msg, WPARAM, LPARAM lp, LONG_PTR data) {
+    if (msg == TDN_HYPERLINK_CLICKED) {
+        revealInExplorer(reinterpret_cast<const wchar_t*>(lp));
+        return S_OK;
+    }
+    if (msg == TDN_CREATED) {
+        HWND owner = reinterpret_cast<HWND>(data);
+        RECT b{}, o{};
+        if (owner && IsWindow(owner) && GetWindowRect(hwnd, &b) && GetWindowRect(owner, &o)) {
+            const int x = o.left + ((o.right - o.left) - (b.right - b.left)) / 2;
+            const int y = o.top + ((o.bottom - o.top) - (b.bottom - b.top)) / 2;
+            SetWindowPos(hwnd, nullptr, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
+        }
+    }
+    return S_OK;
+}
+
+} // namespace
+
+void fileBox(HWND owner, const wchar_t* caption, const wchar_t* instruction, const std::wstring& file,
+             const wchar_t* body) {
+    const std::wstring content = L"<a href=\"" + file + L"\">" + file + L"</a>\n\n" + body;
+    const TASKDIALOG_BUTTON buttons[] = {{101, L"Show in Explorer"}};
+    TASKDIALOGCONFIG c{};
+    c.cbSize = sizeof c;
+    c.hwndParent = owner;
+    c.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT;
+    c.dwCommonButtons = TDCBF_CLOSE_BUTTON;
+    c.pszWindowTitle = caption;
+    c.pszMainIcon = TD_INFORMATION_ICON;
+    c.pszMainInstruction = instruction;
+    c.pszContent = content.c_str();
+    c.pButtons = buttons;
+    c.cButtons = 1;
+    c.pfCallback = fileBoxProc;
+    c.lpCallbackData = reinterpret_cast<LONG_PTR>(owner);
+    int pressed = 0;
+    if (FAILED(TaskDialogIndirect(&c, &pressed, nullptr, nullptr))) { // no task dialog: the plain box, as before
+        const std::wstring text = std::wstring(instruction) + L"\n\n" + file + L"\n\n" + body +
+                                  L"\n\nShall I show it in Explorer?";
+        if (messageBox(owner, text.c_str(), caption, MB_YESNO | MB_ICONINFORMATION) == IDYES) revealInExplorer(file);
+        return;
+    }
+    if (pressed == 101) revealInExplorer(file);
 }
 
 void setStore(std::map<std::string, WindowPlace>* places, std::function<void()> save, const std::string& prefix,

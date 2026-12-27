@@ -23,6 +23,17 @@ void print(const char* what, const RECT& r) {
 
 } // namespace
 
+// What a click on a path hands Explorer (About's two links and the system report's box).
+void explorerArguments() {
+    std::printf("-- Explorer gets /select for a file that is there, its folder for one that is not\n");
+    const std::wstring file = L"C:\\Users\\X\\AppData\\Roaming\\DJAP\\DJAP.ini";
+    CHECK(ap::placement::explorerArgument(file, true) == L"/select,\"" + file + L"\"");
+    CHECK(ap::placement::explorerArgument(file, false) == L"\"C:\\Users\\X\\AppData\\Roaming\\DJAP\"");
+    // a path with a space is quoted whole, so Explorer takes it as one argument
+    const std::wstring spaced = L"D:\\Some Folder\\DJAP-report-20261227-140311.txt";
+    CHECK(ap::placement::explorerArgument(spaced, true) == L"/select,\"" + spaced + L"\"");
+}
+
 int main() {
     const int cx = 768, cy = 656; // the plug-in's window with the DJ program's frame, at 125 %
     const RECT laptop{0, 0, 1920, 1040}, wide{0, 0, 4096, 1104};
@@ -128,5 +139,6 @@ int main() {
         CHECK(placement::programWindowOf({video, tool, plugin}) == -1);
         CHECK(placement::programWindowOf({}) == -1);
     }
+    explorerArguments();
     return test::finish("placement_test");
 }

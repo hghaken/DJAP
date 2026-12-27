@@ -1049,13 +1049,10 @@ void MainWindow::tickReport() {
     }
     out.close();
     applog::write("system report written: " + file.string());
-    const std::wstring message = L"The report is written:\n\n" + file.wstring() +
-                                 L"\n\nIt holds this computer's audio devices, what DJAP did and its settings. "
-                                 L"Send this file when something went wrong.\n\nShall I show it in Explorer?";
-    if (placement::messageBox(owner, message.c_str(), L"System report", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        const std::wstring arg = L"/select,\"" + file.wstring() + L"\"";
-        ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
-    }
+    // the path is a link in the box, and its button does the same (client, 2026-12-27: "neem deze ook mee")
+    placement::fileBox(owner, L"System report", L"The report is written", file.wstring(),
+                       L"It holds this computer's audio devices, what DJAP did and its settings. Send this file when "
+                       L"something went wrong.");
 }
 
 void MainWindow::fillHealthDemo() {

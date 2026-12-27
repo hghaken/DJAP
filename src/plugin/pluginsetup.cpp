@@ -262,14 +262,10 @@ void SetupWindow::writeReport() {
     }
     out.close();
     applog::write("system report written: " + file.string());
-    const std::wstring message = L"The report is written:\n\n" + file.wstring() +
-                                 L"\n\nIt holds this computer, what the DJ software gives the plug-in, the end of "
-                                 L"the log and the plug-in's settings. Send this file when something went "
-                                 L"wrong.\n\nShall I show it in Explorer?";
-    if (placement::messageBox(hwnd_, message.c_str(), L"System report", MB_YESNO | MB_ICONINFORMATION) == IDYES) {
-        const std::wstring arg = L"/select,\"" + file.wstring() + L"\"";
-        ShellExecuteW(nullptr, L"open", L"explorer.exe", arg.c_str(), nullptr, SW_SHOWNORMAL);
-    }
+    // the path is a link in the box, and its button does the same (client, 2026-12-27: "neem deze ook mee")
+    placement::fileBox(hwnd_, L"System report", L"The report is written", file.wstring(),
+                       L"It holds this computer, what the DJ software gives the plug-in, the end of the log and the "
+                       L"plug-in's settings. Send this file when something went wrong.");
 }
 
 void SetupWindow::factoryReset() {

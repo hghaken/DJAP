@@ -1616,7 +1616,8 @@ Edit it only while the DJ software is closed.
 
 ### 13.1 The log
 
-The About window names the file in use, under the settings file. Beside that settings file DJAP keeps a small
+The About window names the file in use, under the settings file. Both paths there are links: a click opens the
+folder in Explorer with the file selected. Beside that settings file DJAP keeps a small
 log, so something that went wrong can be looked at afterwards - also hours later, at home, after an evening out:
 
 - `DJAP-log.txt` - the program,
@@ -1635,8 +1636,8 @@ before it was. That line is what to send on when DJAP ever freezes.
 
 The log says what DJAP did; the report says what it did it *on*. **System report...** writes everything about this
 computer and this run into one text file, next to the settings file, named after the moment it was made
-(`DJAP-report-20261227-140311.txt`, or `DJAP-Plugin-report-...` for the plug-in). DJAP then offers to show it in
-Explorer, so it can be attached to a message straight away. It is the one file to send when something went wrong.
+(`DJAP-report-20261227-140311.txt`, or `DJAP-Plugin-report-...` for the plug-in). DJAP then says where it is, with the path as a link and a
+**Show in Explorer** button, so it can be attached to a message straight away. It is the one file to send when something went wrong.
 
 - In the **program**: the Health window (right-click the main window or the icon in the notification area ->
   *Health*), beside *Reset counters*.
