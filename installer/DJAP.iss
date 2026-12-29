@@ -122,6 +122,7 @@ TypeFull=DJAP and the VST® plug-in for DJ software
 TypeVirtualDJ=DJAP and the plug-in for VirtualDJ
 TypeProgram=Only the DJAP program
 TypePlugin=Only the VST® plug-in for DJ software
+TypeVdjOnly=Only the plug-in for VirtualDJ
 TypeCustom=Custom
 CompProgram=DJAP - the program (two decks or one channel, in the notification area)
 CompPlugin=VST® plug-in for DJ software (one deck per plug-in, the same presets and colours)
@@ -138,6 +139,9 @@ Name: "program"; Description: "{cm:TypeProgram}"
 #ifdef HavePlugin
 Name: "plugin"; Description: "{cm:TypePlugin}"; Check: IsAdminInstallMode
 #endif
+#ifdef HaveVdj
+Name: "vdjonly"; Description: "{cm:TypeVdjOnly}"; Check: VdjFound
+#endif
 Name: "custom"; Description: "{cm:TypeCustom}"; Flags: iscustom
 
 [Components]
@@ -149,7 +153,7 @@ Name: "plugin"; Description: "{cm:CompPlugin}"; Types: full plugin custom; Check
 #ifdef HaveVdj
 ; into the user's own VirtualDJ folder; offered only when VirtualDJ is there. Not part of "full": both plug-ins on one
 ; deck would process it twice, and an update must not put a new effect into someone's VirtualDJ unasked
-Name: "vdjplugin"; Description: "{cm:CompVdj}"; Types: virtualdj; Check: VdjFound
+Name: "vdjplugin"; Description: "{cm:CompVdj}"; Types: virtualdj vdjonly; Check: VdjFound
 #endif
 
 [Tasks]
@@ -417,6 +421,8 @@ begin
   if VdjFound and FileExists(VdjEffects('') + '\DJAP-VDJ.dll') and not WizardIsComponentSelected('vdjplugin') then begin
     Log('The VirtualDJ plug-in is there already: updating it');
     WizardSelectComponents('vdjplugin');
+    // the ticks are no longer those of the type in the list above them: "Custom", its last line
+    WizardForm.TypesCombo.ItemIndex := WizardForm.TypesCombo.Items.Count - 1;
   end;
 #endif
 end;

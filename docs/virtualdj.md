@@ -33,7 +33,8 @@ There are two plug-ins, with the same sound, the same windows and the same setti
 ## 2. Installing the plug-in
 
 1. Close VirtualDJ and run the DJAP setup. On **Select Components** choose *DJAP and the plug-in for VirtualDJ* from the
-   list at the top, or tick *Plug-in for VirtualDJ* yourself. The setup shows it only when it finds VirtualDJ on the
+   list at the top (or *Only the plug-in for VirtualDJ*, without the program), or tick *Plug-in for VirtualDJ* yourself. The
+   setup shows it only when it finds VirtualDJ on the
    computer, and it is not ticked by default.
 2. The plug-in is one file, `DJAP-VDJ.dll`, in VirtualDJ's own folder: `Plugins64\SoundEffect` under VirtualDJ's home
    folder (normally `%LOCALAPPDATA%\VirtualDJ`). VirtualDJ must be the 64-bit version (it is, unless you installed an
