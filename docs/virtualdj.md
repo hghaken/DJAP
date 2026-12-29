@@ -28,7 +28,7 @@ There are two plug-ins, with the same sound, the same windows and the same setti
 
 **Use one of the two on a deck, never both**: the music would be processed twice.
 
-![The plug-in's window](images/plugin.jpg)
+![DJAP on both decks in VirtualDJ: DJAP-VDJ in each deck's effect slot, a window per deck in the deck's colour](images/virtualdj-decks.jpg)
 
 ## 2. Installing the plug-in
 
