@@ -1657,3 +1657,23 @@ the logo"). Steinberg's plug-in SDK (v3.8.1, MIT since 3.8) in `third_party/vst3
   the guest, no write when nothing is new.
   Not tested by Claude: a real DJ program, an installation into the computer's plug-in folder (needs
   administrator rights).
+
+### 10.1 The plug-in for VirtualDJ (2026-12-28)
+
+Client: a native VirtualDJ plug-in beside the VST(R)3 one, never instead of it. `src/vdjplugin/`, `DJAP-VDJ.dll`.
+
+- **A shell, not a second plug-in**: it implements VirtualDJ's `IVdjPluginDsp8` and holds the plug-in above - its core and
+  its window, compiled into this DLL as plain objects. The sound is the same bit for bit (`vdjplugin_test`), and the
+  settings file, the memory per deck and the link of the decks are shared.
+- **Audio**: one interleaved stereo buffer, processed in place; split and written back through buffers made in `OnStart`.
+- **Window**: VirtualDJ shows the window it is given as it is, without a frame. It has a title bar of its own in the
+  deck's colour, VirtualDJ's main window as its owner (it stays in front and is minimised with it), and a close box that
+  hides it. Its tooltips have no owner: with an always-on-top window in each of two owner chains, Windows put one deck's
+  window behind the main one.
+- **Parameters**: Bypass, Sound, Look-ahead and Mono for VirtualDJ's mappers. VirtualDJ keeps one set per plug-in, not one
+  per deck, and puts it back at a load: DJAP's own file wins.
+- **Setup**: a component of its own, shown only when VirtualDJ's home folder is found (its registry entry, else the
+  default places), into `Plugins64\SoundEffect` there. Not chosen by default: with the VST(R)3 one on the same deck the
+  music would be processed twice. A DLL already there is updated.
+- **SDK**: two header files, (c) Atomix Productions, used with their permission and not in the repository
+  (`THIRD_PARTY.md`).

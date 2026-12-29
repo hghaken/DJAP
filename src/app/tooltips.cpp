@@ -12,6 +12,17 @@ namespace ap {
 namespace {
 bool g_enabled = true;
 std::vector<HWND> g_tips; // the tooltip controls created so far (the destroyed ones are dropped on the next switch)
+
+#ifdef DJAP_TIPS_ALONE
+// Without an owner Windows does not end it with the window it is for: this does.
+LRESULT CALLBACK endWith(HWND wnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR id, DWORD_PTR tip) {
+    if (msg == WM_NCDESTROY) {
+        RemoveWindowSubclass(wnd, endWith, id);
+        DestroyWindow(reinterpret_cast<HWND>(tip));
+    }
+    return DefSubclassProc(wnd, msg, wp, lp);
+}
+#endif
 } // namespace
 
 void Tooltips::setEnabled(bool on) {
@@ -30,6 +41,13 @@ void Tooltips::create(HWND owner) {
                            CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, owner, nullptr,
                            GetModuleHandleW(nullptr), nullptr);
     if (!tip_) return;
+#ifdef DJAP_TIPS_ALONE
+    // In the VirtualDJ plug-in the windows of the decks belong to VirtualDJ's main window. A tooltip is always on top,
+    // and with one in each of those chains Windows sorts them wrongly: a click on the main window left one of two decks
+    // behind it (a probe with plain windows did the same, and did not once the tooltips had no owner).
+    SetWindowLongPtrW(tip_, GWLP_HWNDPARENT, 0);
+    SetWindowSubclass(owner, endWith, 1, reinterpret_cast<DWORD_PTR>(tip_));
+#endif
     SendMessageW(tip_, TTM_SETDELAYTIME, TTDT_AUTOPOP, 30000);
     SendMessageW(tip_, TTM_SETDELAYTIME, TTDT_INITIAL, 600);
     setDpi(GetDpiForWindow(owner));

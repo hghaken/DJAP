@@ -212,6 +212,16 @@ if(AP_BUILD_PLUGIN AND EXISTS "${VST3SDK}/CMakeLists.txt")
 else()
     message(STATUS "Plug-in SDK not in third_party/vst3sdk: building without the plug-in.")
 endif()
+
+# ---- Native VirtualDJ plug-in (src/vdjplugin): their two SDK headers in third_party/vdjsdk (never committed); its core
+# and window are the plug-in's above, so it needs that SDK too ----
+set(VDJSDK "${CMAKE_SOURCE_DIR}/third_party/vdjsdk")
+option(AP_BUILD_VDJ "Build the VirtualDJ plug-in when its SDK headers are in third_party/vdjsdk" ON)
+if(TARGET DJAPPlugin AND AP_BUILD_VDJ AND EXISTS "${VDJSDK}/vdjDsp8.h" AND EXISTS "${CMAKE_SOURCE_DIR}/src/vdjplugin/CMakeLists.txt")
+    add_subdirectory(src/vdjplugin)
+else()
+    message(STATUS "VirtualDJ SDK headers not in third_party/vdjsdk (or no plug-in SDK): building without the VirtualDJ plug-in.")
+endif()
 endif()
 
 # ---- Unit tests ----

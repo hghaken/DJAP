@@ -16,3 +16,5 @@ AudioProcessor.ini.tmp
 .claude/settings.local.json
 desktop.ini
 /MP3s/
+# The VirtualDJ plug-in SDK headers (c) Atomix Productions: used with their permission (THIRD_PARTY.md), never committed
+/third_party/vdjsdk/

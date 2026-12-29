@@ -347,8 +347,13 @@ void AboutWindow::create() {
     // attribution beside its logo - ASIO in the program, VST in the plug-in (badgeRect; licence reviews, 2026-10-28)
     legalText_ = plugin_ ? L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
                              L"or later (LICENSE.txt), with ABSOLUTELY NO WARRANTY.\n"
+#ifdef DJAP_FOR_VIRTUALDJ // the native VirtualDJ plug-in: no VST module, so neither that name nor its logo
+                             L"Components: THIRD_PARTY.md. VirtualDJ is a trademark of Atomix\n"
+                             L"Productions, who did not make or endorse DJAP."
+#else
                              L"Components: THIRD_PARTY.md. VST is a registered trademark\n"
                              L"of Steinberg Media Technologies GmbH."
+#endif
                          : L"Copyright (C) 2026 hghaken. Free software under the GPL-3.0\n"
                              L"or later (LICENSE.txt), with ABSOLUTELY NO WARRANTY.\n"
                              L"Components: THIRD_PARTY.md. ASIO is a registered trademark\n"

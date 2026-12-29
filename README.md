@@ -20,7 +20,8 @@ AI-generated.)
 
 The setup program is on the [releases page](https://github.com/hghaken/DJAP/releases/latest)
 (`DJAP-Setup-<version>.exe`, Windows 10 / 11, 64-bit). It installs the DJAP program and, if chosen, the VST®3
-plug-in for DJ software (into the computer's plug-in folder; an installation for all users).
+plug-in for DJ software (into the computer's plug-in folder; an installation for all users) and, when VirtualDJ is on the
+computer, a plug-in made for VirtualDJ alone.
 
 <img src="docs/images/vst-compatible-logo.png" width="110" alt="VST compatible">
 <img src="docs/images/asio-compatible-logo.png" width="90" alt="ASIO compatible">
@@ -34,8 +35,8 @@ Technologies GmbH.
   setting, loudness presets and EQs, the command line, troubleshooting.
 - [Technical manual](docs/technical.md) ([PDF](docs/DJAP-Technical-Manual.pdf)) - how each part of the audio
   processing works, with formulas, measurements, tests and the sources (standards and papers) with links.
-- [DJAP in VirtualDJ](docs/virtualdj.md) ([PDF](docs/DJAP-VirtualDJ-Guide.pdf)) - the plug-in in that one DJ
-  program: on the decks rather than the master, one line that switches both on at the start, and what each of them
+- [DJAP in VirtualDJ](docs/virtualdj.md) ([PDF](docs/DJAP-VirtualDJ-Guide.pdf)) - the plug-ins in that one DJ
+  program: which of the two, on the decks rather than the master, one line that switches both on at the start, and what each of them
   keeps.
 
 The setup installs the two manuals' PDFs with Start menu entries. `python -I tools\make_manuals.py` rebuilds the PDFs from the
@@ -123,13 +124,16 @@ window its two parts are chosen and edited, and own sounds are saved, renamed an
   sound (with the Sound window), look-ahead, Bypass, the four bass sliders and the meter panel with its L and R
   faders and Mono. Every value is a parameter the host can
   show and automate; a project stores the values themselves. The host is told the latency (the look-ahead).
+- `DJAP-VDJ.dll` - the plug-in for VirtualDJ: the same core and windows behind VirtualDJ's own plug-in interface, with
+  Bypass, Sound, Look-ahead and Mono for its mappers (`docs/virtualdj.md`). Use this one or `DJAP.vst3` on a deck, not both.
 
 ## Building
 
 Windows, Visual Studio 2026 (MSVC, with its CMake and Ninja). The ASIO SDK is not in the repository: put it in
 `third_party\asiosdk` first (`THIRD_PARTY.md`, `tools\get_asiosdk.ps1`). Without it the programs build without live
 audio. The plug-in needs Steinberg's plug-in SDK in `third_party\vst3sdk` (`tools\get_vst3sdk.ps1 -Yes`); without
-it everything else builds.
+it everything else builds. The plug-in for VirtualDJ also needs the two header files of VirtualDJ's plug-in SDK in
+`third_party\vdjsdk` (`tools\get_vdjsdk.ps1 -Yes`; used with Atomix Productions' permission, `THIRD_PARTY.md`).
 
 ```
 build.cmd                  # Release build of everything -> build\
@@ -141,7 +145,8 @@ build.cmd build-core core  # DSP core and unit tests only -> build-core\
 `tools\make_installer.ps1` builds the setup program `release\DJAP-Setup-<version>.exe` (Windows 10 / 11,
 x64, English; Inno Setup 6 is needed on the building PC only). It installs both programs into `Program Files\DJAP`
 with a Start menu entry and an uninstaller - and, on its "Select Components" page, the plug-in for DJ software into
-`Common Files\VST3\DJAP` (an installation for all users only; both are chosen by default) - and checks the PC first:
+`Common Files\VST3\DJAP` (an installation for all users only; both are chosen by default), and the plug-in for VirtualDJ into VirtualDJ's own folder
+(offered only when VirtualDJ is found; not chosen by default) - and checks the PC first:
 
 - the Windows components the programs use (no Visual C++ redistributable is needed: the runtime is linked in);
 - Media Foundation, which the N editions of Windows lack: only `DJAPCmd` needs it, and setup offers to
@@ -178,7 +183,7 @@ runs the unit tests (`tests\*_test.cpp`: loudness meter against the EBU Tech 334
 peak, every dynamics stage, the whole deck - bit-exact bypass, no clicks on any change, no allocation on the audio
 path, CPU -, settings and loudness presets, the audio engine with every device sample format, the drift correction with
 simulated clocks; `plugin_test` loads the built plug-in like a host and checks it is bit-exact with the program's
-deck) and `tools\render_check.ps1`,
+deck, `vdjplugin_test` does the same with the plug-in for VirtualDJ) and `tools\render_check.ps1`,
 which renders synthetic songs through every loudness preset and checks the results with an independent meter.
 
 ## Layout
@@ -186,8 +191,9 @@ which renders synthetic songs through every loudness preset and checks the resul
 - `src/core/` - the DSP core (no Windows code; shared by the program, the command line and the plug-in)
 - `src/app/` - GUI, command line, ASIO host
 - `src/plugin/` - the plug-in for DJ software
+- `src/vdjplugin/` - the plug-in for VirtualDJ: a thin shell around `src/plugin/`
 - `tests/` - unit tests
-- `tools/` - test and setup scripts (`run_tests.ps1`, `render_check.ps1`, `get_asiosdk.ps1`, `get_vst3sdk.ps1`,
+- `tools/` - test and setup scripts (`run_tests.ps1`, `render_check.ps1`, `get_asiosdk.ps1`, `get_vst3sdk.ps1`, `get_vdjsdk.ps1`,
   `music_survey.ps1`, `music_listen.ps1`, `make_installer.ps1`, `make_icon.py`, `make_manuals.py`, `publish.ps1`)
 - `installer/` - the setup program's script (`DJAP.iss`) and header images
 - `assets/` - the program icon (`DJAP.ico`, `icon-256.png`) and the wide logo of the About window (`logo.png`),

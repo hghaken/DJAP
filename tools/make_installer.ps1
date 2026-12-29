@@ -41,4 +41,9 @@ if (Test-Path $plugin) { # the plug-in's module and its symbols (under another n
 } else {
     Write-Warning "no plug-in in build\VST3: the setup has none (third_party\vst3sdk missing?)"
 }
+if (Test-Path "$root\build\VDJ\DJAP-VDJ.dll") { # the VirtualDJ plug-in
+    Copy-Item "$root\build\VDJ\DJAP-VDJ.dll", "$root\build\VDJ\DJAP-VDJ.pdb" $symbols
+} else {
+    Write-Warning "no VirtualDJ plug-in in build\VDJ: the setup has none (third_party\vdjsdk missing?)"
+}
 Write-Host "symbols: $symbols"

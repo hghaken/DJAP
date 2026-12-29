@@ -71,6 +71,21 @@
   Compatible Logo (`docs/images/vst-compatible-logo.png`, from the SDK) are used as the SDK's usage guidelines
   ask: on the download section of `README.md`, with this attribution.
 
+## VirtualDJ plug-in SDK, version 8 (the plug-in for VirtualDJ)
+
+- **What:** two header files, `vdjPlugin8.h` and `vdjDsp8.h`, (c) Atomix Productions: the interface a VirtualDJ sound
+  effect implements. Compiled into `DJAP-VDJ.dll` only. The rest of that file is DJAP's own code, with the base classes of
+  the Steinberg SDK above (it holds the same core as `DJAP.vst3`, without a VST entry point).
+- **Permission:** the headers carry a copyright line and no licence text, so the question was asked in public, in
+  VirtualDJ's plug-in forum: may a plug-in be built with them and the resulting .dll be distributed under the GNU GPL,
+  source included, free for anyone to use and pass on? Atomix Productions' CTO answered on 28 December 2026: "Sure, no
+  problem" (virtualdj.com, forum topic 271169).
+- **Not in the repository:** `third_party/vdjsdk/` is git-ignored. `tools\get_vdjsdk.ps1 -Yes` takes the two files from the
+  SDK on VirtualDJ's developer page, `-From <folder>` from a copy already on the computer. Used unchanged. Without them
+  everything else builds.
+- **Trademark:** VirtualDJ is a trademark of Atomix Productions. DJAP is not made by, affiliated with or endorsed by them;
+  the name only says what this plug-in is for.
+
 ## miniaudio 0.11.22
 
 - **What:** `third_party/miniaudio/miniaudio.h` (David Reid), the device layer for WASAPI, DirectSound and MME.
@@ -120,5 +135,6 @@ the one adapted routine is hiir's designer above.
 ## Trademarks
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media
-Technologies GmbH. Windows is a trademark of the Microsoft group of companies. Other names are trademarks of their
+Technologies GmbH. Windows is a trademark of the Microsoft group of companies. VirtualDJ is a trademark of Atomix
+Productions. Other names are trademarks of their
 respective owners.

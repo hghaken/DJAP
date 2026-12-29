@@ -93,12 +93,14 @@ The setup checks the computer first and shows what it found on the last page bef
   Pack from Windows Update.
 - **VAC.** Only needed for Windows' own sound with one channel. When it is missing the setup explains what it is for
   and can open its download page at the end. The setup never installs it.
-- **ASIO drivers** found on the computer.
+- **ASIO drivers** found on the computer, and whether VirtualDJ is there (only its own plug-in needs it).
 
 Options on the way:
 
 - **Select Components**: *DJAP* (the program) and the *VST® plug-in for DJ software* (chapter 9); both are chosen by
-  default, each can be left out.
+  default, each can be left out. When VirtualDJ is on the computer there is a third: *Plug-in for VirtualDJ*, made for that
+  program alone and not chosen by default. Use this one or the VST® plug-in on a deck, not both; the guide
+  [DJAP in VirtualDJ](virtualdj.md) has the particulars.
 - **Create a desktop shortcut** (off by default).
 - **Start DJAP in the notification area when Windows starts, with the audio devices used last** (on by default).
   This can be changed later in the Setup window.
@@ -1335,6 +1337,8 @@ DJ software its delay (the look-ahead, 1.5 ms by default), so the DJ software ca
 
 The program and the plug-in can be installed and used together or apart.
 
+For VirtualDJ there is also a plug-in of its own, with the same windows and settings: see [DJAP in VirtualDJ](virtualdj.md).
+
 ### 9.2 The window
 
 The window is one deck strip of the program:
@@ -1622,6 +1626,7 @@ log, so something that went wrong can be looked at afterwards - also hours later
 
 - `DJAP-log.txt` - the program,
 - `DJAP-Plugin-log.txt` - the plug-in in your DJ software.
+- `DJAP-VDJ-log.txt` - the plug-in for VirtualDJ.
 
 Both are plain text and can be opened while DJAP runs. A line holds the date, the time to the millisecond and what
 happened: DJAP or the plug-in starting (with its version and which program loaded it), a window opening or closing,
@@ -1723,6 +1728,6 @@ improved with outside reviews by Grok (xAI).
 <img src="images/vst-compatible-logo.png" width="90" alt="VST compatible"> <img src="images/asio-compatible-logo.png" width="90" alt="ASIO compatible">
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg
-Media Technologies GmbH. Windows is a trademark of the Microsoft group of companies. Virtual Audio Cable is a
-registered trademark of its developer, Eugene Muzychenko; its logo and the screenshots of its Control Panel are shown
-only to identify it. Other names are trademarks of their respective owners.
+Media Technologies GmbH. Windows is a trademark of the Microsoft group of companies. VirtualDJ is a trademark of
+Atomix Productions. Virtual Audio Cable is a registered trademark of its developer, Eugene Muzychenko; its logo and
+the screenshots of its Control Panel are shown only to identify it. Other names are trademarks of their respective owners.

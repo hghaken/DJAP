@@ -10,7 +10,7 @@ ASIO® driver.
 
 ## 1. Two ways to use it
 
-**The plug-in on each deck** (this guide). DJAP sits inside VirtualDJ as a VST®3 effect, one instance per deck.
+**A plug-in on each deck** (this guide). DJAP sits inside VirtualDJ as an audio effect, one per deck.
 VirtualDJ keeps the audio interface; DJAP only processes what passes through it. Nothing is rewired, no second
 interface is needed, and the delay is the limiter's look-ahead alone (1.5 ms by default).
 
@@ -19,15 +19,37 @@ an ASIO interface (manual, chapter 4). This needs VirtualDJ's deck outputs on se
 ASIO driver usually serves one program at a time - so the interface VirtualDJ uses is normally not available to
 DJAP as well. Choose this when you have a second interface or a routing of your own; otherwise use the plug-in.
 
+There are two plug-ins, with the same sound, the same windows and the same settings file:
+
+| | In VirtualDJ's list | What it is |
+|---|---|---|
+| **The plug-in for VirtualDJ** | **DJAP-VDJ** | Made for VirtualDJ alone, with its own plug-in interface. Its windows stay in front of VirtualDJ, and Bypass, Sound, Look-ahead and Mono can be put on a button or a controller. **Take this one.** |
+| **The VST®3 plug-in** | **DJAP** | For any DJ program that loads such plug-ins, VirtualDJ too. Take it when you also use another DJ program, or already have it running to your liking. |
+
+**Use one of the two on a deck, never both**: the music would be processed twice.
+
 ![The plug-in's window](images/plugin.jpg)
 
 ## 2. Installing the plug-in
 
-1. In the DJAP setup, on **Select Components**, keep *VST® plug-in for DJ software* ticked. It needs an
-   installation for all users and goes into `C:\Program Files\Common Files\VST3\DJAP\DJAP.vst3`.
-2. VirtualDJ must be the 64-bit version (it is, unless you installed an old one on purpose).
-3. Start VirtualDJ and let it scan for plug-ins again, or restart it. DJAP then appears among the audio effects as
-   **DJAP**.
+1. Close VirtualDJ and run the DJAP setup. On **Select Components** choose *DJAP and the plug-in for VirtualDJ* from the
+   list at the top, or tick *Plug-in for VirtualDJ* yourself. The setup shows it only when it finds VirtualDJ on the
+   computer, and it is not ticked by default.
+2. The plug-in is one file, `DJAP-VDJ.dll`, in VirtualDJ's own folder: `Plugins64\SoundEffect` under VirtualDJ's home
+   folder (normally `%LOCALAPPDATA%\VirtualDJ`). VirtualDJ must be the 64-bit version (it is, unless you installed an
+   old one on purpose).
+3. Start VirtualDJ. The plug-in is among the audio effects as **DJAP-VDJ**.
+
+The setup remembers the choice, so a later version updates the plug-in too. If VirtualDJ is open during an update, the
+setup leaves it alone, and the new file takes the old one's place the next time Windows starts.
+
+For the VST®3 plug-in, tick *VST® plug-in for DJ software* instead (ticked by default). It needs an installation for all
+users and goes into `C:\Program Files\Common Files\VST3\DJAP\DJAP.vst3`; VirtualDJ lists it as **DJAP**.
+
+**Changing from the VST®3 plug-in to the one for VirtualDJ:** they share one settings file, so your sounds, presets and
+each deck's choices are there at once. Put *DJAP-VDJ* where *DJAP* was, and change the name in your own mappings
+(section 4). The setup does not remove the VST®3 plug-in when you untick it: leave it unused, or delete the folder
+`C:\Program Files\Common Files\VST3\DJAP` when no other program needs it.
 
 ## 3. On the decks, not on the master
 
@@ -40,7 +62,8 @@ what it should. If you use a routing in which everything really passes the maste
 the mix of two tracks passes the leveller and the limiter together - two decks each with their own DJAP is the
 better sound either way.
 
-Open a plug-in's window from its effect slot. Each deck's windows open in the middle of the VirtualDJ window, side
+Open a plug-in's window from its effect slot. The windows of the plug-in for VirtualDJ stay in front of VirtualDJ's own
+and are minimised with it; the close box puts one away, the effect goes on. Each deck's windows open in the middle of the VirtualDJ window, side
 by side when both are open (deck 1 left, deck 2 right), and on Windows 11 each window has a title bar in that deck's
 colour: deck 1 blue, deck 2 red, the same as VirtualDJ's decks.
 
@@ -54,8 +77,10 @@ mapper:
 2. Give it this action:
 
    ```
-   deck 1 effect 'DJAP' active on & deck 2 effect 'DJAP' active on
+   deck 1 effect_active 'DJAP-VDJ' on & deck 2 effect_active 'DJAP-VDJ' on
    ```
+
+   With the VST®3 plug-in the name is `'DJAP'` instead of `'DJAP-VDJ'`.
 
 3. Save, and restart VirtualDJ: both plug-ins come up active.
 
@@ -66,19 +91,20 @@ been seen to refuse what the plain field accepts.
 
 ## 5. What VirtualDJ keeps, and what DJAP keeps
 
-VirtualDJ does not store a plug-in's state between sessions, and right after loading it sets every parameter that is
-not at its default back to the default. DJAP is built for that: **each plug-in remembers its own choices itself** -
+VirtualDJ does not store a VST®3 plug-in's state between sessions, and right after loading it sets every parameter that is
+not at its default back to the default; of its own plug-ins it stores one set of values, not one per deck. DJAP is built
+for both: **each plug-in remembers its own choices itself** -
 its sound, loudness preset and EQ, look-ahead, oversampling, Mono and its volume faders - in its own settings file
 (`%APPDATA%\DJAP\DJAP-Plugin.ini`), per deck. The first one opened is deck 1, the second deck 2.
 
 So you set it once and it comes back, whatever VirtualDJ does. A few things follow from this:
 
-- The plug-in's settings are **separate from the DJAP program's**. The first time the plug-in runs, its file starts
+- The plug-in's settings are **separate from the DJAP program's**. Both plug-ins share the plug-in's file. The first time one runs, that file starts
   as a copy of the program's, so the sounds and presets you made are in both; after that they go their own way.
 - In the plug-in's right-click **Setup...** you can link the two decks: *Deck 1 and deck 2 keep the same settings* -
   deck 1 leads, and a change in either sets both. Bypass stays each deck's own.
-- A **saved VirtualDJ set** stores the values themselves, so it sounds the same on a computer that does not have
-  your presets. When you changed the preset since, the set follows that change the next time it is loaded.
+- With the VST®3 plug-in, a **saved VirtualDJ set** stores the values themselves, so it sounds the same on a computer
+  that does not have your presets. When you changed the preset since, the set follows that change the next time it is loaded.
 
 ## 6. Levels
 
@@ -93,7 +119,7 @@ track, or pre-listen it as you would any other.
 ## 7. When something is wrong
 
 - **The plug-in's window does not appear, or VirtualDJ says "not responding".** DJAP keeps a log beside its
-  settings, `%APPDATA%\DJAP\DJAP-Plugin-log.txt`. A line that starts with `!!` says how long a window did not answer
+  settings in `%APPDATA%\DJAP`: `DJAP-VDJ-log.txt` for the plug-in for VirtualDJ, `DJAP-Plugin-log.txt` for the VST®3 one. A line that starts with `!!` says how long a window did not answer
   and what the last step before it was. Right-click the plug-in's window, *About DJAP...*, and the log's path is a
   link that opens it in Explorer.
 - **Anything else.** Right-click the plug-in's window, *Setup... > System report...*: one text file with this
@@ -101,6 +127,10 @@ track, or pre-listen it as you would any other.
   opened to make it, so it is safe during a set. Attach that file to an
   [issue](https://github.com/hghaken/DJAP/issues). The plug-in has no Health window - VirtualDJ owns the audio - so
   for the audio counters make a report from the DJAP program instead (manual 13.2).
+- **DJAP-VDJ is not in the list.** Was it ticked in the setup, and is `DJAP-VDJ.dll` in `Plugins64\SoundEffect` under
+  VirtualDJ's home folder? When the setup did not offer it, it did not find VirtualDJ: start VirtualDJ once, close it, and
+  run the setup again.
+- **The sound is pressed flat, or much too even.** Are both plug-ins on the same deck? Switch one off (section 1).
 - **You hear no difference when you switch Bypass.** Check that the plug-in is on the decks and not on the master
   (section 3).
 

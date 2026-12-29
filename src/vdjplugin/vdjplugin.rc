@@ -1,0 +1,36 @@
+// Version information, the icon (the preset window's) and the About window's logo of the plug-in DLL (the manifest is added by CMake from
+// ../plugin/plugin.manifest).
+#include <winres.h>
+#include "version.h"
+#include "resource.h"
+
+IDI_APP ICON "../../assets/DJAP.ico"
+IDR_LOGO RCDATA "../../assets/logo.png"
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION AP_VERSION_MAJOR, AP_VERSION_MINOR, AP_BUILD_NUMBER, 0
+ PRODUCTVERSION AP_VERSION_MAJOR, AP_VERSION_MINOR, AP_BUILD_NUMBER, 0
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0x0L
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DLL
+ FILESUBTYPE VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "DJAP (DJ Audio Processor) - plug-in for VirtualDJ"
+            VALUE "FileVersion", AP_VERSION_STRING
+            VALUE "InternalName", "DJAP-VDJ"
+            VALUE "LegalCopyright", "Copyright (C) 2026 hghaken. GPL-3.0-or-later."
+            VALUE "OriginalFilename", "DJAP-VDJ.dll"
+            VALUE "ProductName", "DJAP (DJ Audio Processor)"
+            VALUE "ProductVersion", AP_VERSION_STRING
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

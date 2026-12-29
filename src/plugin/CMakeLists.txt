@@ -10,6 +10,8 @@ smtg_enable_vst3_sdk()
 # the bundle's folder icon: the program's, not the SDK's
 set(SMTG_PACKAGE_ICON_PATH "${CMAKE_SOURCE_DIR}/assets/DJAP.ico")
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/windows.cmake) # DJAP_WINDOW_SOURCES
+
 smtg_add_vst3plugin(DJAPPlugin PACKAGE_NAME "DJAP" SOURCES_LIST
     plugin.cpp
     pluginview.cpp
@@ -17,37 +19,8 @@ smtg_add_vst3plugin(DJAPPlugin PACKAGE_NAME "DJAP" SOURCES_LIST
     plugin.rc
     plugin.manifest
     ${VST3SDK}/public.sdk/source/vst/vstsinglecomponenteffect.cpp
-    # the program's window parts: the brushed metal, the meter panel, the tooltips, the preset window (with the
-    # settings file's place and centred message boxes)
-    ${CMAKE_SOURCE_DIR}/src/app/theme.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/meterview.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/spectrumdraw.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/tooltips.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/editwnd.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/soundwnd.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/compgraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/graphstrip.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/levgraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/noisegraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/mbgraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/dessgraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/widthgraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/limgraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/tonegraph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/autograph.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/placement.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/appstate.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/applog.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/sysreport.cpp
-    # the About window with the update check (client, 2026-10-28: a plug-in installed on its own got no update notice)
-    ${CMAKE_SOURCE_DIR}/src/app/aboutwnd.cpp
-    # the Graphs button's analysis window (client, 2026-10-29)
-    ${CMAKE_SOURCE_DIR}/src/app/analysiswnd.cpp
-    # the spectrum window with the bass sliders, and the plug-in's Setup window (client, 2026-10-29)
-    ${CMAKE_SOURCE_DIR}/src/app/spectrumwnd.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/bassctl.cpp
     pluginsetup.cpp
-    ${CMAKE_SOURCE_DIR}/src/app/updater.cpp)
+    ${DJAP_WINDOW_SOURCES})
 target_include_directories(DJAPPlugin PRIVATE ${CMAKE_SOURCE_DIR}/src/app "${CMAKE_BINARY_DIR}/generated")
 target_link_libraries(DJAPPlugin PRIVATE sdk apcore comctl32 gdi32 gdiplus user32 uxtheme dwmapi shell32 ole32 winhttp)
 # the window parts use common controls 6 from the DLL's own manifest (whatever the host's says)

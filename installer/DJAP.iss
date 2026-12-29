@@ -19,6 +19,19 @@
 #if DirExists(PluginBundle)
   #define HavePlugin
 #endif
+; the native VirtualDJ plug-in, when the build made it (third_party/vdjsdk present)
+#define VdjDll BuildDir + "\VDJ\DJAP-VDJ.dll"
+#if FileExists(VdjDll)
+  #define HaveVdj
+  #define VdjType "virtualdj"
+#else
+  #define VdjType ""
+#endif
+; VirtualDJ's home folder: '' = the one VirtualDJ names in the registry; tests compile with /DVdjHomeDir=<scratch folder>
+; so they never touch the user's own VirtualDJ
+#ifndef VdjHomeDir
+  #define VdjHomeDir ""
+#endif
 #define AppNumVersion GetVersionNumbersString(AppExe)
 ; the setup's identity (AudioProcessor's, so DJAP updates it); tests compile with /DAppGuid=<another> so they never
 ; meet the real installation
@@ -106,14 +119,21 @@ DeleteSettings=Also delete your DJAP settings and own presets?%n%n%1
 StartupGroup=When Windows starts:
 StartupTask=Start DJAP in the notification area, with the audio devices used last
 TypeFull=DJAP and the VST® plug-in for DJ software
+TypeVirtualDJ=DJAP and the plug-in for VirtualDJ
 TypeProgram=Only the DJAP program
 TypePlugin=Only the VST® plug-in for DJ software
 TypeCustom=Custom
 CompProgram=DJAP - the program (two decks or one channel, in the notification area)
 CompPlugin=VST® plug-in for DJ software (one deck per plug-in, the same presets and colours)
+CompVdj=Plug-in for VirtualDJ (use this one or the VST® plug-in, not both)
+ReadyVdjFound=VirtualDJ: found (%1)
+ReadyVdjMissing=VirtualDJ: not found (only needed for its own plug-in)
 
 [Types]
 Name: "full"; Description: "{cm:TypeFull}"
+#ifdef HaveVdj
+Name: "virtualdj"; Description: "{cm:TypeVirtualDJ}"; Check: VdjFound
+#endif
 Name: "program"; Description: "{cm:TypeProgram}"
 #ifdef HavePlugin
 Name: "plugin"; Description: "{cm:TypePlugin}"; Check: IsAdminInstallMode
@@ -121,10 +141,15 @@ Name: "plugin"; Description: "{cm:TypePlugin}"; Check: IsAdminInstallMode
 Name: "custom"; Description: "{cm:TypeCustom}"; Flags: iscustom
 
 [Components]
-Name: "program"; Description: "{cm:CompProgram}"; Types: full program custom
+Name: "program"; Description: "{cm:CompProgram}"; Types: full {#VdjType} program custom
 #ifdef HavePlugin
 ; into the computer's plug-in folder (Common Files): an installation for all users only
 Name: "plugin"; Description: "{cm:CompPlugin}"; Types: full plugin custom; Check: IsAdminInstallMode
+#endif
+#ifdef HaveVdj
+; into the user's own VirtualDJ folder; offered only when VirtualDJ is there. Not part of "full": both plug-ins on one
+; deck would process it twice, and an update must not put a new effect into someone's VirtualDJ unasked
+Name: "vdjplugin"; Description: "{cm:CompVdj}"; Types: virtualdj; Check: VdjFound
 #endif
 
 [Tasks]
@@ -140,6 +165,9 @@ Source: "{#BuildDir}\DJAPCmd.exe"; DestDir: "{app}"; Components: program; Flags:
 ; module three folders deep; hosts read the single-file form too); a module in use by DJ software is replaced when
 ; Windows starts again
 Source: "{#PluginBundle}\Contents\x86_64-win\DJAP.vst3"; DestDir: "{commoncf64}\VST3\DJAP"; Components: plugin; Flags: ignoreversion restartreplace uninsrestartdelete
+#endif
+#ifdef HaveVdj
+Source: "{#VdjDll}"; DestDir: "{code:VdjEffects}"; Components: vdjplugin; Flags: ignoreversion restartreplace uninsrestartdelete
 #endif
 ; no .pdb symbol files: the setup is public and they hold the build machine's paths; make_installer.ps1 keeps them
 ; next to the setup in release\ for --diag reports
@@ -181,7 +209,7 @@ const
 
 var
   VacPresent, MediaPresent, RestartWanted: Boolean;
-  VacName: String;
+  VacName, VdjHome: String;
   VacPage: TOutputMsgWizardPage;
   MediaPage: TInputOptionWizardPage;
 
@@ -292,6 +320,43 @@ begin
     end;
 end;
 
+// VirtualDJ's home folder, where its own plug-ins live: the one it writes into the registry (the user can move it), else
+// its default place of today or of older versions. '' when VirtualDJ is not there. HKCU, {localappdata}
+// and {userdocs} are those of the account the setup runs in: with another administrator's password that is not the DJ's
+// own, and then the HKLM entry, which VirtualDJ writes too, finds the folder.
+function FindVdjHome: String;
+var
+  Dirs: TArrayOfString;
+  I: Integer;
+begin
+  SetArrayLength(Dirs, 4);
+  if '{#VdjHomeDir}' <> '' then
+    Dirs[0] := '{#VdjHomeDir}'
+  else begin
+    if not RegQueryStringValue(HKCU, 'Software\VirtualDJ', 'HomeFolder', Dirs[0]) then Dirs[0] := '';
+    if not RegQueryStringValue(HKLM64, 'Software\VirtualDJ', 'HomeFolder', Dirs[1]) then Dirs[1] := '';
+    Dirs[2] := ExpandConstant('{localappdata}\VirtualDJ');
+    Dirs[3] := ExpandConstant('{userdocs}\VirtualDJ');
+  end;
+  Result := '';
+  for I := 0 to GetArrayLength(Dirs) - 1 do
+    if (Dirs[I] <> '') and DirExists(Dirs[I]) then begin
+      Result := RemoveBackslashUnlessRoot(Dirs[I]);
+      Exit;
+    end;
+end;
+
+function VdjFound: Boolean;
+begin
+  Result := VdjHome <> '';
+end;
+
+// Where 64-bit VirtualDJ looks for sound effects.
+function VdjEffects(Param: String): String;
+begin
+  Result := VdjHome + '\Plugins64\SoundEffect';
+end;
+
 // Started by the program's Install update (DJAP passes /UPDATE=1 with /SILENT).
 function IsUpdateRun: Boolean;
 begin
@@ -326,6 +391,8 @@ begin
   end;
   MediaPresent := MissingDlls(MediaDlls) = '';
   VacPresent := FindVac;
+  VdjHome := FindVdjHome;
+  Log('System check: VirtualDJ folder "' + VdjHome + '"');
   // (a [Code] line must not start with "[": the compiler takes it for a section)
   Log(Format('System check: Windows components present, Media Foundation %d, VAC %d (%s), ASIO drivers "%s"', [
     Ord(MediaPresent), Ord(VacPresent), VacName, AsioDrivers]));
@@ -345,6 +412,13 @@ begin
   MediaPage.Add(CustomMessage('MediaInstall'));
   MediaPage.Values[0] := IsAdminInstallMode;
   MediaPage.CheckListBox.ItemEnabled[0] := IsAdminInstallMode;
+#ifdef HaveVdj
+  // a DJAP-VDJ.dll put there by hand is kept up to date from now on, whatever was chosen last time
+  if VdjFound and FileExists(VdjEffects('') + '\DJAP-VDJ.dll') and not WizardIsComponentSelected('vdjplugin') then begin
+    Log('The VirtualDJ plug-in is there already: updating it');
+    WizardSelectComponents('vdjplugin');
+  end;
+#endif
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
@@ -379,6 +453,12 @@ begin
     Result := Result + Space + FmtMessage(CustomMessage('ReadyVacFound'), [VacName]) + NewLine
   else
     Result := Result + Space + CustomMessage('ReadyVacMissing') + NewLine;
+#ifdef HaveVdj
+  if VdjFound then
+    Result := Result + Space + FmtMessage(CustomMessage('ReadyVdjFound'), [VdjHome]) + NewLine
+  else
+    Result := Result + Space + CustomMessage('ReadyVdjMissing') + NewLine;
+#endif
   Asio := AsioDrivers;
   if Asio <> '' then
     Result := Result + Space + FmtMessage(CustomMessage('ReadyAsio'), [Asio])

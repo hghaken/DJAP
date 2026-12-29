@@ -15,6 +15,8 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 $private = @('AGENTS.md', 'CLAUDE.md', 'PLAN.md', '.claude', 'docs/handover.md', 'docs/IP License Reports')
+# other people's files that are never committed: the SDKs (THIRD_PARTY.md) - a second lock behind .gitignore
+$notOurs = @('third_party/asiosdk', 'third_party/vst3sdk', 'third_party/vdjsdk')
 
 if (git status --porcelain --untracked-files=no) { throw "commit or stash the changes first: the public commit is made from HEAD" }
 
@@ -33,7 +35,7 @@ try {
 $version = "{0}.{1}" -f (Get-Content VERSION -Raw).Trim(), (git rev-list --count HEAD).Trim()
 # the co-author GitHub shows on the public commit. Grok, whose reviews went into the code, is credited in the README
 # only: GitHub linked its address (grok@x.ai) to an unrelated account, which then showed as a contributor (2026-10-28)
-if (-not $Message) { $Message = "DJAP $version`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>" }
+if (-not $Message) { $Message = "DJAP $version`n`nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>" }
 if ($NotesFile) { $Notes = [IO.File]::ReadAllText((Resolve-Path $NotesFile).Path) }
 if (-not $Notes) { $Notes = "DJAP $version" }
 
@@ -61,6 +63,7 @@ foreach ($w in $words) { if ($Message -match [regex]::Escape($w)) { $hits += "me
 foreach ($w in $words) { if ($Release -and $Notes -match [regex]::Escape($w)) { $hits += "notes: $w" } }
 if ($Release) { # the setup is compressed: its programs are checked (ASCII and UTF-16 text)
     $plugin = "VST3\Release\DJAP.vst3\Contents\x86_64-win\DJAP.vst3", "VST3\Release\DJAP.vst3\Contents\Resources\moduleinfo.json"
+    $plugin += "VDJ\DJAP-VDJ.dll"
     foreach ($exe in @("DJAP.exe", "DJAPCmd.exe") + ($plugin | Where-Object { Test-Path "$root\build\$_" })) {
         $bytes = [IO.File]::ReadAllBytes("$root\build\$exe")
         $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes) + [Text.Encoding]::Unicode.GetString($bytes)
@@ -74,7 +77,7 @@ if ($Release) { # the setup is compressed: its programs are checked (ASCII and U
     }
 }
 if ($hits) { $hits | Select-Object -First 20 | ForEach-Object { Write-Output "  $_" }; throw "blocked words in the public version" }
-foreach ($p in $private) { if (git ls-tree -r --name-only $tree -- $p) { throw "a private file is in the public tree: $p" } }
+foreach ($p in $private + $notOurs) { if (git ls-tree -r --name-only $tree -- $p) { throw "a private file is in the public tree: $p" } }
 
 # the author: the GitHub account's noreply address, never the local git e-mail
 $id = (gh api user --jq .id).Trim() # one field per call: PowerShell 5 strips the quotes of a jq string

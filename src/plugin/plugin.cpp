@@ -30,6 +30,12 @@
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
+// The log's file and who writes it: the native VirtualDJ plug-in (src/vdjplugin) holds this same core and names its own.
+#ifndef DJAP_PLUGIN_LOG
+#define DJAP_PLUGIN_LOG "DJAP-Plugin-log.txt"
+#define DJAP_PLUGIN_WHO "plug-in"
+#endif
+
 namespace ap::plugin {
 
 namespace {
@@ -365,7 +371,7 @@ tresult PLUGIN_API Plugin::initialize(FUnknown* context) {
     loadLists(); // sets ini_, beside which the log goes
     // the log covers the whole session, window or no window (applog.h)
     if (!ini_.empty()) {
-        applog::open(ini_.parent_path() / "DJAP-Plugin-log.txt", "plug-in", AP_VERSION_STRING);
+        applog::open(ini_.parent_path() / DJAP_PLUGIN_LOG, DJAP_PLUGIN_WHO, AP_VERSION_STRING);
         applog::write("instance " + std::to_string(slot_) + " loaded by the host");
     }
     addParameters();
