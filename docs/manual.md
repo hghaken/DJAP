@@ -7,7 +7,7 @@ setting. How the processing works inside is described in the separate technical 
 in the installation folder; `docs/technical.md` on <https://github.com/hghaken/DJAP>).
 
 This manual describes DJAP from version 0.1.96 on (the first version with updates from GitHub); the plug-in for DJ
-software (chapter 9) came with the version after 0.1.100.
+software (chapter 9) came with the version after 0.1.100, the one made for VirtualDJ with 0.1.537.
 
 ## Contents
 
@@ -35,7 +35,7 @@ DJAP has two independent stereo channels, **deck A** and **deck B**. In a DJ set
 each channel of the mixer is sent through its own DJAP deck, so both decks are processed separately and come out at
 the same loudness. For other use - for example everything Windows plays - DJAP can also run as **one channel**: one
 stereo processor. The **plug-in** (chapter 9) brings the same processing into DJ software itself, one deck per
-plug-in.
+plug-in; for VirtualDJ there is one of its own.
 
 Each deck runs the same chain of processing stages:
 
@@ -98,9 +98,10 @@ The setup checks the computer first and shows what it found on the last page bef
 Options on the way:
 
 - **Select Components**: *DJAP* (the program) and the *VST® plug-in for DJ software* (chapter 9); both are chosen by
-  default, each can be left out. When VirtualDJ is on the computer there is a third: *Plug-in for VirtualDJ*, made for that
-  program alone and not chosen by default. Use this one or the VST® plug-in on a deck, not both; the guide
-  [DJAP in VirtualDJ](virtualdj.md) has the particulars.
+  default, each can be left out. When VirtualDJ is on the computer there is a third: *Plug-in for VirtualDJ*, made for
+  that program alone and not chosen by default. The list at the top of the page makes the usual choices at once, such
+  as *DJAP and the plug-in for VirtualDJ* or *Only the plug-in for VirtualDJ*. Use this plug-in or the VST® one on a
+  deck, not both; the guide [DJAP in VirtualDJ](virtualdj.md) has the particulars.
 - **Create a desktop shortcut** (off by default).
 - **Start DJAP in the notification area when Windows starts, with the audio devices used last** (on by default).
   This can be changed later in the Setup window.
@@ -651,7 +652,7 @@ These values are starting points; change them to taste.
 
 ### 6.2 The loudness window
 
-![The loudness window on the Noise tab of an own loudness preset](images/preset.jpg)
+![The loudness window on the Bass enhancer tab of an own loudness preset, opened from deck B: Amount differs from the value it was saved with - bold, its reset button lit, the tab orange](images/preset.jpg)
 
 In the Sound window (4.6), click **Edit...** next to the loudness preset. At the top:
 
@@ -1290,12 +1291,14 @@ keeps up with the audio.
   the extra latency and drift of an input on another clock; a message when the audio could not start or the settings
   could not be saved.
 - Under it the counters (chapter 10). **Reset counters** sets them to 0; the graphs keep what they show.
+- **System report...** writes what this window knows, and more about the computer, into one text file - to send when
+  something went wrong (13.2).
 - The list beside it chooses the time the graphs show: **the last minute, 10 minutes or hour**. DJAP keeps the last hour
   from its start, also while this window is closed, so you can look back after a dropout. A gap in a line: the audio
   did not run. When a point on the screen stands for several seconds, the peak and the problems show the highest of
   them, so a single dropout never disappears.
 
-The four graphs:
+The graphs:
 
 | Graph | What it shows | What you want to see |
 |---|---|---|
@@ -1316,28 +1319,33 @@ late* is measured at the audio itself, without any extra work.
 
 ## 9. The plug-in for DJ software
 
-![The plug-in's window](images/plugin.jpg)
+![The plug-in's window on deck 1 - here the one for VirtualDJ (9.1), whose title bar says so; the window under it is the same in every DJ program](images/plugin.jpg)
 
 The plug-in brings DJAP's processing into DJ software (or any other program that loads plug-ins): one deck per
 plug-in, stereo in and stereo out, with exactly the same chain, loudness presets and EQs as the program. The DJ software
 keeps the audio interface; DJAP only processes what passes through it.
+
+VirtualDJ has a plug-in of its own beside this one, with the same sound, windows and settings (9.1).
 
 ### 9.1 Installing and finding it
 
 Choose "VST® plug-in for DJ software" on the setup's "Select Components" page (it is chosen by default). It needs an
 installation for all users (the normal one): the plug-in goes into the computer's plug-in folder,
 `C:\Program Files\Common Files\VST3\DJAP\DJAP.vst3` (one file in a folder of its own), where DJ software looks for
-plug-ins. If the DJ software does not
-list "DJAP" yet, let it scan its plug-ins again (its settings usually have a button for that) and restart it.
+plug-ins. If the DJ software does not list "DJAP" yet, let it scan its plug-ins again (its settings usually have a
+button for that) and restart it.
 
-Put one plug-in on each deck (as an effect of that deck or channel), or one on the master. When the DJ software sends each deck to an output of its own (into the
-mixer of a controller or an external mixer), a plug-in on its master does not reach what you hear: put it on the
-decks. The plug-in tells the
-DJ software its delay (the look-ahead, 1.5 ms by default), so the DJ software can keep the decks in time.
+Put one plug-in on each deck (as an effect of that deck or channel), or one on the master. When the DJ software sends
+each deck to an output of its own (into the mixer of a controller or an external mixer), a plug-in on its master does
+not reach what you hear: put it on the decks. The plug-in tells the DJ software its delay (the look-ahead, 1.5 ms by
+default), so the DJ software can keep the decks in time.
 
 The program and the plug-in can be installed and used together or apart.
 
-For VirtualDJ there is also a plug-in of its own, with the same windows and settings: see [DJAP in VirtualDJ](virtualdj.md).
+**For VirtualDJ** there is also a plug-in of its own, listed there as DJAP-VDJ. Its windows (9.2) and its settings
+(9.3) are the same, in the same settings file. What differs: VirtualDJ sees four parameters instead of every value -
+Bypass, Sound, Look-ahead and Mono, for a button or a controller - and keeps no project data of it. Installing it,
+which of the two to take and how to switch it on at the start are in the guide [DJAP in VirtualDJ](virtualdj.md).
 
 ### 9.2 The window
 
@@ -1436,8 +1444,8 @@ the spectrum window, the Setup window and the right-click menu now.
 
 ### 9.4 Updates
 
-The plug-in is updated by the same setup as the program (chapter 11). If the DJ software has the plug-in loaded
-during an update, the setup never closes the DJ software: the new plug-in takes the old one's place the next time
+The plug-in - also the one for VirtualDJ - is updated by the same setup as the program (chapter 11). If the DJ software
+has the plug-in loaded during an update, the setup never closes the DJ software: the new plug-in takes the old one's place the next time
 Windows starts.
 
 The plug-in looks for a new version itself too, so an installation without the program is not left behind: once each
@@ -1615,7 +1623,8 @@ old file stays.
 **The plug-in has a file of its own**, `%APPDATA%\DJAP\DJAP-Plugin.ini` (from 0.1.390 on), in the same form: its
 sounds, loudness presets and EQs, `[Plugin]` with each plug-in's choices and the link of deck 1 and deck 2, its
 windows' places (`PluginSpectrum`, `PluginSetup`, ...), its tooltips and update check. It starts once as a copy of
-the program's `%APPDATA%\DJAP\DJAP.ini`; after that the program and the plug-in never change each other's file.
+the program's `%APPDATA%\DJAP\DJAP.ini`; after that the program and the plug-in never change each other's file. The
+plug-in for VirtualDJ uses the same file.
 Edit it only while the DJ software is closed.
 
 ### 13.1 The log
@@ -1625,10 +1634,10 @@ folder in Explorer with the file selected. Beside that settings file DJAP keeps 
 log, so something that went wrong can be looked at afterwards - also hours later, at home, after an evening out:
 
 - `DJAP-log.txt` - the program,
-- `DJAP-Plugin-log.txt` - the plug-in in your DJ software.
+- `DJAP-Plugin-log.txt` - the plug-in in your DJ software,
 - `DJAP-VDJ-log.txt` - the plug-in for VirtualDJ.
 
-Both are plain text and can be opened while DJAP runs. A line holds the date, the time to the millisecond and what
+They are plain text and can be opened while DJAP runs. A line holds the date, the time to the millisecond and what
 happened: DJAP or the plug-in starting (with its version and which program loaded it), a window opening or closing,
 what the status bar told you, and an update check. It holds nothing about your music and no personal data. When a
 file passes one megabyte it is renamed to `...-log.txt.old` and started again, so it cannot grow without end.
@@ -1641,8 +1650,9 @@ before it was. That line is what to send on when DJAP ever freezes.
 
 The log says what DJAP did; the report says what it did it *on*. **System report...** writes everything about this
 computer and this run into one text file, next to the settings file, named after the moment it was made
-(`DJAP-report-20261227-140311.txt`, or `DJAP-Plugin-report-...` for the plug-in). DJAP then says where it is, with the path as a link and a
-**Show in Explorer** button, so it can be attached to a message straight away. It is the one file to send when something went wrong.
+(`DJAP-report-20261227-140311.txt`, or `DJAP-Plugin-report-...` for either plug-in). DJAP then says where it is, with
+the path as a link and a **Show in Explorer** button, so it can be attached to a message straight away. It is the one
+file to send when something went wrong.
 
 - In the **program**: the Health window (right-click the main window or the icon in the notification area ->
   *Health*), beside *Reset counters*.
@@ -1682,9 +1692,10 @@ program on the same computer.
 | **DJAP does not start with Windows** | Check the option in the Setup window and Windows' startup apps list. |
 | **The update failed** | The Setup window says why; `%TEMP%\DJAP-update\setup.log` has the setup's log. The setup can always be downloaded from the GitHub page and run by hand. |
 | **The DJ software does not list the plug-in** | Was "VST® plug-in for DJ software" chosen in the setup, in an installation for all users? Is `C:\Program Files\Common Files\VST3\DJAP\DJAP.vst3` there? Let the DJ software scan its plug-ins again and restart it. The DJ software must be 64-bit. |
+| **VirtualDJ does not list DJAP-VDJ** | Was *Plug-in for VirtualDJ* chosen in the setup? It is offered only when the setup finds VirtualDJ. The file is `DJAP-VDJ.dll` in `Plugins64\SoundEffect` under VirtualDJ's home folder; see [DJAP in VirtualDJ](virtualdj.md), section 7. |
 | **The plug-in's sound list lacks my own sounds or presets** | The plug-in has its own settings (`%APPDATA%\DJAP\DJAP-Plugin.ini`, from 0.1.390 on): sounds and presets made in the program after that are not in it - make them in the plug-in's Sound window too. Another plug-in's new ones appear when the Sound window is opened (click Edit... once) or the plug-in is loaded again. |
 | **DJAP closed unexpectedly** | The log (13.1) holds the last steps before it. For more, start `DJAP.exe --diag <file.txt>` from a command prompt; when it happens again, the file holds a report that helps to find the cause. |
-| **DJAP froze - "not responding", no window** | Look in the log (13.1): `DJAP-Plugin-log.txt` for the plug-in in your DJ software, `DJAP-log.txt` for the program. A line starting with `!!` says how long the window did not answer and what the last step before it was. From 0.1.510 on, an update check that cannot reach the internet - a venue network without a connection - no longer holds the window when it closes. |
+| **DJAP froze - "not responding", no window** | Look in the log (13.1): `DJAP-Plugin-log.txt` for the plug-in in your DJ software, `DJAP-VDJ-log.txt` for the one for VirtualDJ, `DJAP-log.txt` for the program. A line starting with `!!` says how long the window did not answer and what the last step before it was. From 0.1.510 on, an update check that cannot reach the internet - a venue network without a connection - no longer holds the window when it closes. |
 
 ## 15. Glossary
 

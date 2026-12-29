@@ -3,7 +3,8 @@
 A standalone Windows loudness and dynamics processor. For DJs: two independent stereo channels - deck A and deck
 B - come in on an ASIO® interface, each runs its own processing chain with its own preset, and goes out again on
 its own output pair. For other Windows users: one channel, one stereo processor (Setup window, "Processing"). A
-plug-in brings the same processing into DJ software, one deck per plug-in. The same code renders WAV files offline.
+plug-in brings the same processing into DJ software, one deck per plug-in; for VirtualDJ there is one of its own. The
+same code renders WAV files offline.
 Copyright (C) 2026 hghaken. Licence: GPL-3.0-or-later (`LICENSE`); free software, with ABSOLUTELY NO WARRANTY.
 The code was written with the AI assistant Claude (Anthropic), implemented from public standards and papers (the
 sources are listed in the technical manual), and improved with outside reviews by Grok (xAI).
@@ -39,16 +40,16 @@ Technologies GmbH.
   program: which of the two, on the decks rather than the master, one line that switches both on at the start, and what each of them
   keeps.
 
-The setup installs the two manuals' PDFs with Start menu entries. `python -I tools\make_manuals.py` rebuilds the PDFs from the
-Markdown (markdown-it-py and Chrome or Edge).
+The setup installs the PDFs of the user and the technical manual, with Start menu entries.
+`python -I tools\make_manuals.py` rebuilds all three PDFs from the Markdown (markdown-it-py and Chrome or Edge).
 
 ## What it does
 
 Per deck, in this order (`docs/design.md` sections 2-4):
 
 - **Leveller** - slow automatic gain that brings each song to the loudness preset's target loudness (EBU R 128 / BS.1770),
-  holds during fades, breakdowns and short pauses, goes to +12 dB (adjustable) after 2 s of silence (a stopped deck) and comes down
-  from there as far as the next song needs. Inside a window around the target (1 dB, adjustable) the gain rests, so
+  holds during fades, breakdowns and short pauses, and keeps its gain through a silence (a stopped deck), so the next
+  song starts as calmly as the last one ended; a fixed gain after a silence can be set instead. Inside a window around the target (1 dB, adjustable) the gain rests, so
   it does not follow every phrase of a song.
 - **Compressor** - wide-band, soft knee, threshold relative to the target; the bass does not drive it (side-chain
   high-pass at 150 Hz), so a kick does not pull the rest of the mix down with every beat.
@@ -95,7 +96,8 @@ window its two parts are chosen and edited, and own sounds are saved, renamed an
   decks the same loudness preset, start / stop, a lamp per device that shows whether it is there, two fallback
   outputs for a device that goes away - a Bluetooth headset switched off - each after trying again for a few minutes,
   and back when it returns, buttons to Windows' sound settings), a Health window (latency, real-time health, how late the
-  audio and Windows wake up, and line graphs of the last hour). With ASIO a deck's input may also come from a
+  audio and Windows wake up, line graphs of the last hour, and System report...: one text file with the computer, the
+  route, the counters and the end of the log, to send when something went wrong). With ASIO a deck's input may also come from a
   WASAPI, DirectSound or MME device (for example a player sending into a virtual cable): the two clocks' drift is
   corrected by a slightly adjusted read speed (at most 0.2 %), at the cost of a buffer of about 8-23 ms, shown
   with the measured drift. The outputs can follow the Windows volume and mute (the keyboard's volume keys; on by
@@ -103,7 +105,9 @@ window its two parts are chosen and edited, and own sounds are saved, renamed an
   The program lives in the notification area (system tray): closing or minimising the window hides it there while
   the audio goes on; a click on the icon brings it back, its menu has Shutdown. At the first start the Setup window
   opens, to choose the audio device. A second start shows the running program.
-  Settings are kept in `DJAP.ini` next to the program (or in `%APPDATA%\DJAP\`); at the first start the settings of an earlier version (up to 0.1.57) are copied there, the old file stays.
+  Settings are kept in `DJAP.ini` next to the program (or in `%APPDATA%\DJAP\`), with a small log beside them; the
+  About window names both, each as a link that opens Explorer at the file. At the first start the settings of an
+  earlier version (up to 0.1.57) are copied there, the old file stays.
   Test options: `--ini <file>`, `--simulate <file.wav>` (runs a file through both decks without sound),
   `--diag <file.txt>` (writes the call stack of a crash).
 - `DJAPCmd.exe` - the command line, for renders and checks; it never plays audio and never changes the
@@ -119,13 +123,17 @@ window its two parts are chosen and edited, and own sounds are saved, renamed an
 
   A 2-channel file is deck A, a 4-channel file is deck A (1-2) and deck B (3-4). Input may be WAV or anything
   Windows decodes (MP3, M4A, WMA, FLAC; mono plays on both channels); the output is WAV.
-- `DJAP.vst3` - the plug-in for DJ software: one deck (stereo in, stereo out) with the same chain, the same sounds,
-  loudness presets and EQs (read from the program's settings file) and a window like a deck strip of the program: the
-  sound (with the Sound window), look-ahead, Bypass, the four bass sliders and the meter panel with its L and R
-  faders and Mono. Every value is a parameter the host can
-  show and automate; a project stores the values themselves. The host is told the latency (the look-ahead).
-- `DJAP-VDJ.dll` - the plug-in for VirtualDJ: the same core and windows behind VirtualDJ's own plug-in interface, with
-  Bypass, Sound, Look-ahead and Mono for its mappers (`docs/virtualdj.md`). Use this one or `DJAP.vst3` on a deck, not both.
+- `DJAP.vst3` - the plug-in for DJ software: one deck (stereo in, stereo out) with the same chain and a window like a
+  deck strip of the program: the sound (with the Sound, loudness and EQ windows), Bypass, the analysis window and the
+  meter panel with its L and R faders, Link and Mono; a click on its spectrum opens the spectrum window with the bass
+  sliders. A right-click opens its Setup window (look-ahead, oversampling, deck 1 and deck 2 the same settings, System
+  report..., Factory reset...) and About. Its sounds, loudness presets and EQs are its own, in
+  `%APPDATA%\DJAP\DJAP-Plugin.ini`: a copy of the program's at the first start, apart from them after that. Each
+  plug-in remembers its choices, also in a host that does not. Every value is a parameter the host can show and
+  automate; a project stores the values themselves. The host is told the latency (the look-ahead).
+- `DJAP-VDJ.dll` - the plug-in for VirtualDJ: the same core, windows and settings file behind VirtualDJ's own plug-in
+  interface, with Bypass, Sound, Look-ahead and Mono for its mappers (`docs/virtualdj.md`). Use this one or
+  `DJAP.vst3` on a deck, not both.
 
 ## Building
 
@@ -143,18 +151,21 @@ build.cmd build-core core  # DSP core and unit tests only -> build-core\
 ## Installing
 
 `tools\make_installer.ps1` builds the setup program `release\DJAP-Setup-<version>.exe` (Windows 10 / 11,
-x64, English; Inno Setup 6 is needed on the building PC only). It installs both programs into `Program Files\DJAP`
-with a Start menu entry and an uninstaller - and, on its "Select Components" page, the plug-in for DJ software into
-`Common Files\VST3\DJAP` (an installation for all users only; both are chosen by default), and the plug-in for VirtualDJ into VirtualDJ's own folder
-(offered only when VirtualDJ is found; not chosen by default) - and checks the PC first:
+x64, English; Inno Setup 6 is needed on the building PC only). Its "Select Components" page offers three parts:
+
+- the program with its command line, into `Program Files\DJAP` (chosen by default);
+- the plug-in for DJ software, into `Common Files\VST3\DJAP` (chosen by default; an installation for all users only);
+- the plug-in for VirtualDJ, into VirtualDJ's own folder (offered only when VirtualDJ is found; not chosen by default).
+
+Each can be installed alone. It adds Start menu entries and an uninstaller, and checks the PC first:
 
 - the Windows components the programs use (no Visual C++ redistributable is needed: the runtime is linked in);
 - Media Foundation, which the N editions of Windows lack: only `DJAPCmd` needs it, and setup offers to
   add Microsoft's Media Feature Pack from Windows Update;
-- VAC (Virtual Audio Cable®, <https://vac.muzychenko.net/en/>; the free Lite version is enough), needed only to run Windows' own sound through the
-  processor with one channel - not for DJ use through an ASIO interface. Setup does not install it; when it is
-  missing it says what it is for and offers its download page;
-- the ASIO drivers it finds (listed on the last page before installing).
+- VAC (Virtual Audio Cable®, <https://vac.muzychenko.net/en/>; the free Lite version is enough), needed only to run
+  Windows' own sound through the processor with one channel - not for DJ use through an ASIO interface. Setup does not
+  install it; when it is missing it says what it is for and offers its download page;
+- the ASIO drivers it finds, and whether VirtualDJ is there (listed on the last page before installing).
 
 <img src="docs/images/vac-logo.png" width="48" alt="Virtual Audio Cable">
 
@@ -188,13 +199,13 @@ which renders synthetic songs through every loudness preset and checks the resul
 
 ## Layout
 
-- `src/core/` - the DSP core (no Windows code; shared by the program, the command line and the plug-in)
+- `src/core/` - the DSP core (no Windows code; shared by the program, the command line and both plug-ins)
 - `src/app/` - GUI, command line, ASIO host
 - `src/plugin/` - the plug-in for DJ software
 - `src/vdjplugin/` - the plug-in for VirtualDJ: a thin shell around `src/plugin/`
 - `tests/` - unit tests
-- `tools/` - test and setup scripts (`run_tests.ps1`, `render_check.ps1`, `get_asiosdk.ps1`, `get_vst3sdk.ps1`, `get_vdjsdk.ps1`,
-  `music_survey.ps1`, `music_listen.ps1`, `make_installer.ps1`, `make_icon.py`, `make_manuals.py`, `publish.ps1`)
+- `tools/` - test and setup scripts (`run_tests.ps1`, `render_check.ps1`, `get_asiosdk.ps1`, `get_vst3sdk.ps1`,
+  `get_vdjsdk.ps1`, `music_survey.ps1`, `music_listen.ps1`, `make_installer.ps1`, `make_icon.py`, `make_manuals.py`, `publish.ps1`)
 - `installer/` - the setup program's script (`DJAP.iss`) and header images
 - `assets/` - the program icon (`DJAP.ico`, `icon-256.png`) and the wide logo of the About window (`logo.png`),
   drawn by `tools/make_icon.py`
@@ -223,7 +234,6 @@ licences are in `THIRD_PARTY.md`; the Steinberg ASIO SDK files a release was bui
 release.
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media
-Technologies GmbH. Windows is a trademark of the Microsoft group of companies. VirtualDJ is a trademark of Atomix Productions.
-Virtual Audio Cable is a registered
-trademark of its developer, Eugene Muzychenko; its logo is shown only to identify it. Other names are trademarks of their
-respective owners.
+Technologies GmbH. Windows is a trademark of the Microsoft group of companies. VirtualDJ is a trademark of Atomix
+Productions. Virtual Audio Cable is a registered trademark of its developer, Eugene Muzychenko; its logo is shown only
+to identify it. Other names are trademarks of their respective owners.

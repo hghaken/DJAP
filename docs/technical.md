@@ -4,7 +4,8 @@ This manual describes how each part of DJAP's audio processing works: the signal
 the formulas, the reasons behind the design, and how it was verified. It is written for audio engineers, developers
 and curious users. How to use the program is in the user manual (`DJAP-Manual.pdf`, or `docs/manual.md`); the
 specification with every decision is `docs/design.md`; the code is in `src/core/` (the DSP, no Windows code),
-`src/app/` (the program) and `src/plugin/` (the plug-in for DJ software, chapter 18) - all on <https://github.com/hghaken/DJAP>.
+`src/app/` (the program), `src/plugin/` (the plug-in for DJ software, chapter 18) and `src/vdjplugin/` (the plug-in for
+VirtualDJ, 18.1) - all on <https://github.com/hghaken/DJAP>.
 
 Numbers in square brackets, such as [1], refer to the sources in chapter 21, with links. DJAP's code was written for
 DJAP, with the AI assistant Claude (Anthropic), from these public standards and papers and the project's own
@@ -1014,8 +1015,8 @@ buffers.
 - **One object.** Processor and controller are one object (the SDK's single-component effect), so the plug-in's
   window reads the deck's meter and tap rings itself through the same `DeckMonitor` (`src/core/monitor.*`) the
   program uses: one reader per ring, as the rings require (16.2).
-- **Parameters.** The 83 values of the chain plus the loudness preset and EQ lists, Bypass and the look-ahead. A value's
-  normalised position (0..1) maps to the program's slider positions (`paramPositions`, `paramValueAt`,
+- **Parameters.** The 98 values of the chain plus the loudness preset and EQ lists, Bypass, the look-ahead, the
+  oversampling and Mono. A value's normalised position (0..1) maps to the program's slider positions (`paramPositions`, `paramValueAt`,
   `paramPositionOf`): linear in the value's steps, logarithmic (300 positions) for times and frequencies spanning
   a factor of 8 or more. A parameter's id is an FNV-1a hash of its settings key plus 1000, so ids stay the same
   when values are added or reordered; a test checks that every id is unique.
@@ -1069,6 +1070,28 @@ buffers.
   bit-exact after a state is stored and loaded into a new instance; Bypass is the input delayed by the reported
   latency, bit-exact. The SDK's validator passes all 47 standard and 537 extended tests (bus arrangements, sample
   rates, block sizes, parameter and state handling, threading rules).
+
+### 18.1 The plug-in for VirtualDJ
+
+VirtualDJ also has a plug-in interface of its own [29]: a COM-like class whose `OnProcessSamples` gets a deck's samples
+as interleaved 32-bit floats. `DJAP-VDJ.dll` (`src/vdjplugin/`) is a thin shell around the plug-in above: that plug-in's
+processor and window are compiled into it a second time and used as an ordinary object, so there is one chain, one
+window and one settings file, and a change to them reaches both.
+
+- **Audio.** The shell separates left and right into two buffers allocated beforehand, has the plug-in's processor
+  work on them and interleaves the result; a block longer than the buffers goes through in pieces. Nothing is
+  allocated on the audio path. The deck's look-ahead and tails run on when VirtualDJ stops the deck.
+- **Parameters.** Four, for a button or a controller: Bypass, Sound, Look-ahead and Mono. VirtualDJ keeps one set of
+  values per plug-in, not one per deck, and hands it back to every instance it loads; what each deck last chose in
+  DJAP's own settings file goes before it.
+- **Threads.** The plug-in's core belongs to the thread that loaded it. A value that arrives on another thread is
+  posted to that one instead of being set there.
+- **Window.** VirtualDJ takes a window handle, gives it a title and shows it. The shell makes that window with a title
+  bar and a close box of its own and puts the plug-in's window in it for as long as it is shown. VirtualDJ's main
+  window becomes its owner, which keeps it in front and minimises it along.
+- **Verification.** `vdjplugin_test` loads the built DLL the way VirtualDJ does and compares it with a `DeckProcessor`
+  given the same values: every frame equal, at block sizes from 64 to 9000. It also covers Bypass, the four
+  parameters, two decks, and opening, moving and closing the window.
 
 ## 19. The loudness presets and the standards behind them
 
@@ -1125,7 +1148,8 @@ Each area has its own test program (`tests/`, run all with `tools\run_tests.ps1 
 | Inputs on another clock | simulated clocks -500..+500 ppm, late callbacks, pauses | no xruns, drift within 3 ppm, fill within 0.5 ms |
 | Graphs | FFT against a DFT; sines 50 Hz - 18 kHz; correlation and width of known signals | 1e-12; within a bin; +-0.05 / 1 % |
 | Offline | synthetic songs through every loudness preset, checked with an independent meter | integrated loudness within 1 LU of the target, true peak <= ceiling |
-| Plug-in | loaded like a host: against the deck at block sizes 1..1024 with a change; state stored and loaded; Bypass; latency; parameter ids; the SDK's validator | bit-exact; 83 of 83 values, bit-exact; bit-exact; 72 / 144 samples; unique; 47 + 537 tests passed |
+| Plug-in | loaded like a host: against the deck at block sizes 1..1024 with a change; state stored and loaded; Bypass; latency; parameter ids; the SDK's validator | bit-exact; 98 of 98 values, bit-exact; bit-exact; 72 / 144 samples; unique; 47 + 537 tests passed |
+| Plug-in for VirtualDJ | the built DLL loaded as VirtualDJ does: against the deck at block sizes 64..9000; Bypass; its four parameters; two decks; the window | bit-exact; the delayed input; each reaches the deck; each its own; opens, moves, closes |
 | Slider positions | every value's positions: range, order, every shipped value back within a step | exact ends, rising, within a step (2 % on log scales) |
 
 The offline render check runs the real deck code on synthetic songs (fades, pauses, loud entries) and measures the
@@ -1166,6 +1190,7 @@ need a membership or a purchase for the full text.
 | [26] | S. P. Lipshitz, R. A. Wannamaker, J. Vanderkooy, *Quantization and Dither: A Theoretical Survey*, J. Audio Eng. Soc. 40(5), 1992, pp. 355-375 (added 2026-10-26, link not checked) | TPDF dither (14.1a) |
 | [27] | D. Lemire, *Streaming Maximum-Minimum Filter Using No More than Three Comparisons per Element*, Nordic Journal of Computing 13(4), 2006 - arXiv:cs/0610046 (added 2026-10-28, link not checked) | the limiter's sliding minimum (13) |
 | [28] | F. Adriaensen, *Using a DLL to filter time*, Linux Audio Conference 2005 (added 2026-10-28, link not checked) | the drift loop (17) |
+| [29] | Atomix Productions, VirtualDJ plug-in SDK, version 8 (used with their permission: `THIRD_PARTY.md`) - <https://www.virtualdj.com/wiki/Developers.html> | the plug-in for VirtualDJ (18.1) |
 
 Besides these sources the design draws on the project's own measurements, recorded with each decision in
 `docs/design.md`. Its design notes also refer to the developer's own audio-processing handbook (not public): a
@@ -1183,5 +1208,5 @@ names identify sources, standards and the systems DJAP works with.
 <img src="images/vst-compatible-logo.png" width="90" alt="VST compatible"> <img src="images/asio-compatible-logo.png" width="90" alt="ASIO compatible">
 
 VST is a registered trademark of Steinberg Media Technologies GmbH. ASIO is a registered trademark of Steinberg Media
-Technologies GmbH. Windows is a trademark of the Microsoft group of companies. Other names are trademarks of their
-respective owners.
+Technologies GmbH. Windows is a trademark of the Microsoft group of companies. VirtualDJ is a trademark of Atomix
+Productions. Other names are trademarks of their respective owners.

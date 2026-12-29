@@ -33,9 +33,8 @@ There are two plug-ins, with the same sound, the same windows and the same setti
 ## 2. Installing the plug-in
 
 1. Close VirtualDJ and run the DJAP setup. On **Select Components** choose *DJAP and the plug-in for VirtualDJ* from the
-   list at the top (or *Only the plug-in for VirtualDJ*, without the program), or tick *Plug-in for VirtualDJ* yourself. The
-   setup shows it only when it finds VirtualDJ on the
-   computer, and it is not ticked by default.
+   list at the top (or *Only the plug-in for VirtualDJ*, without the program), or tick *Plug-in for VirtualDJ*
+   yourself. The setup shows it only when it finds VirtualDJ on the computer, and it is not ticked by default.
 2. The plug-in is one file, `DJAP-VDJ.dll`, in VirtualDJ's own folder: `Plugins64\SoundEffect` under VirtualDJ's home
    folder (normally `%LOCALAPPDATA%\VirtualDJ`). VirtualDJ must be the 64-bit version (it is, unless you installed an
    old one on purpose).
@@ -83,7 +82,7 @@ mapper:
 
    With the VST®3 plug-in the name is `'DJAP'` instead of `'DJAP-VDJ'`.
 
-3. Save, and restart VirtualDJ: both plug-ins come up active.
+3. Save, and restart VirtualDJ: DJAP comes up switched on, on both decks.
 
 If you extend that line with more of your own, keep it short: VirtualDJ's mapper refuses an action of about 500
 characters or more ("The text is too long") - the mapping file stores it twice. Split what you want over `ONINIT`
@@ -100,8 +99,8 @@ its sound, loudness preset and EQ, look-ahead, oversampling, Mono and its volume
 
 So you set it once and it comes back, whatever VirtualDJ does. A few things follow from this:
 
-- The plug-in's settings are **separate from the DJAP program's**. Both plug-ins share the plug-in's file. The first time one runs, that file starts
-  as a copy of the program's, so the sounds and presets you made are in both; after that they go their own way.
+- The plug-in's settings are **separate from the DJAP program's**; DJAP-VDJ and the VST®3 plug-in share theirs. The
+  first time one of them runs, that file starts as a copy of the program's, so the sounds and presets you made are in both; after that they go their own way.
 - In the plug-in's right-click **Setup...** you can link the two decks: *Deck 1 and deck 2 keep the same settings* -
   deck 1 leads, and a change in either sets both. Bypass stays each deck's own.
 - With the VST®3 plug-in, a **saved VirtualDJ set** stores the values themselves, so it sounds the same on a computer
@@ -120,8 +119,9 @@ track, or pre-listen it as you would any other.
 ## 7. When something is wrong
 
 - **The plug-in's window does not appear, or VirtualDJ says "not responding".** DJAP keeps a log beside its
-  settings in `%APPDATA%\DJAP`: `DJAP-VDJ-log.txt` for the plug-in for VirtualDJ, `DJAP-Plugin-log.txt` for the VST®3 one. A line that starts with `!!` says how long a window did not answer
-  and what the last step before it was. Right-click the plug-in's window, *About DJAP...*, and the log's path is a
+  settings in `%APPDATA%\DJAP`: `DJAP-VDJ-log.txt` for the plug-in for VirtualDJ, `DJAP-Plugin-log.txt` for the VST®3
+  one. A line that starts with `!!` says how long a window did not answer and what the last step before it was.
+  Right-click the plug-in's window, *About DJAP...*, and the log's path is a
   link that opens it in Explorer.
 - **Anything else.** Right-click the plug-in's window, *Setup... > System report...*: one text file with this
   computer, what VirtualDJ gives the plug-in, the end of the log and the plug-in's settings. No audio device is
